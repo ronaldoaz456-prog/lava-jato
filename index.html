@@ -30,8 +30,8 @@
       pageTitle: "Auto Shine • Lava Jato",
       supportWhatsApp: "5567999998888",
       supabase: {
-        url: "https://SEU-PROJETO.supabase.co",
-        anonKey: "SUA-ANON-KEY-AQUI",
+        url: "https://bzxerlrboxnweedrriyw.supabase.co",
+        anonKey: "sb_publishable_c0L3YHVEZoVI5yXzAC6q2g_PJPh83DW",
         profilesTable: "profiles"
       },
       colors: {
@@ -90,6 +90,37 @@
       manifestLink.href = URL.createObjectURL(manifestBlob);
       document.head.appendChild(manifestLink);
     })();
+
+    // =========================================================
+    // PASSO 3 — Cliente único Supabase + Toast de erro real
+    // =========================================================
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      console.error("SDK do Supabase não carregou. Verifique o <script> CDN.");
+    }
+
+    const sb = window.supabase.createClient(
+      CONFIG.supabase.url,
+      CONFIG.supabase.anonKey,
+      {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      }
+    );
+
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = message;
+      el.className = isError
+        ? "fixed bottom-5 right-5 z-[140] max-w-md rounded-xl bg-[#2a0b16] border border-rose-500/70 px-4 py-3 text-sm text-rose-200 shadow-lg"
+        : "fixed bottom-5 right-5 z-[140] max-w-md rounded-xl bg-neon-card border border-neon-cyan/60 px-4 py-3 text-sm text-white shadow-[0_0_24px_rgba(0,212,255,0.28)]";
+      el.classList.remove("hidden");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.add("hidden"), 4500);
+    }
   </script>
 
   <script>
@@ -732,4 +763,325 @@
                   <th class="py-2.5 px-2">Nome</th>
                   <th class="py-2.5 px-2">Celular</th>
                   <th class="py-2.5 px-2">Veículo</th>
-                  <th class="py-2.5 px-2">Saldo
+                  <th class="py-2.5 px-2">Saldo</th>
+                </tr>
+              </thead>
+              <tbody id="adminClientsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       SCRIPTS PRINCIPAIS (AUTH + ROTAS + ABAS)
+       ========================================================= -->
+  <script>
+    let currentUser = null;
+    let currentProfile = null;
+
+    function showView(viewId) {
+      const views = ["clientView", "loginView", "adminView"];
+      views.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    function switchAppMode(mode) {
+      if (mode === "client") {
+        showView("clientView");
+        document.getElementById("headerPortalBtn")?.classList.add("hidden");
+        document.getElementById("headerRestrictedBtn")?.classList.remove("hidden");
+        if (currentSessionActive()) {
+          document.getElementById("clientAuthScreen")?.classList.add("hidden");
+          document.getElementById("clientPortalScreen")?.classList.remove("hidden");
+        } else {
+          document.getElementById("clientAuthScreen")?.classList.remove("hidden");
+          document.getElementById("clientPortalScreen")?.classList.add("hidden");
+        }
+      }
+    }
+
+    function currentSessionActive() {
+      return Boolean(currentUser && currentProfile);
+    }
+
+    function openRestrictedAccess() {
+      if (currentProfile && ["funcionario", "dono", "saas_owner"].includes(currentProfile.role)) {
+        showView("adminView");
+        document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+        return;
+      }
+      showView("loginView");
+      document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+    }
+
+    function switchClientAuthTab(tab) {
+      const isSignup = tab === "signup";
+      document.getElementById("clientSignupForm")?.classList.toggle("hidden", !isSignup);
+      document.getElementById("clientLoginForm")?.classList.toggle("hidden", isSignup);
+      const btnSignup = document.getElementById("clientTabSignup");
+      const btnLogin = document.getElementById("clientTabLogin");
+      if (btnSignup && btnLogin) {
+        btnSignup.className = isSignup ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
+        btnLogin.className = !isSignup ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
+      }
+    }
+
+    function switchStaffAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("unifiedLoginForm")?.classList.toggle("hidden", !isLogin);
+      document.getElementById("unifiedSignupForm")?.classList.toggle("hidden", isLogin);
+      const btnLogin = document.getElementById("staffTabLogin");
+      const btnSignup = document.getElementById("staffTabSignup");
+      if (btnLogin && btnSignup) {
+        btnLogin.className = isLogin ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
+        btnSignup.className = !isLogin ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-section").forEach(sec => sec.classList.add("hidden"));
+      const target = document.getElementById("tab-" + tabName);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+
+      const titles = {
+        visao: "Visão Geral",
+        agenda: "Agenda / Calendário",
+        clientes: "Clientes & Pacotes",
+        servicos: "Serviços & Cards",
+        comprovantes: "Comprovantes & Reativação",
+        estoque: "Estoque",
+        financeiro: "Financeiro & Caixa",
+        comissoes: "Comissões & Equipe",
+        ia: "Agentes de IA",
+        config: "Configurações SaaS"
+      };
+      const pageTitle = document.getElementById("pageTitle");
+      if (pageTitle && titles[tabName]) pageTitle.textContent = titles[tabName];
+    }
+
+    async function fetchCurrentProfile(userId) {
+      const { data, error } = await sb
+        .from(CONFIG.supabase.profilesTable)
+        .select("id, tenant_id, role, full_name, phone, vehicle, plate, referral_code")
+        .eq("id", userId)
+        .single();
+      if (error) throw error;
+      return data;
+    }
+
+    async function hydrateSessionAndRoute(session, preferredView = null) {
+      if (!session?.user) {
+        currentUser = null;
+        currentProfile = null;
+        showView("clientView");
+        document.getElementById("clientAuthScreen")?.classList.remove("hidden");
+        document.getElementById("clientPortalScreen")?.classList.add("hidden");
+        return;
+      }
+
+      currentUser = session.user;
+      currentProfile = await fetchCurrentProfile(session.user.id);
+
+      const welcomeEl = document.getElementById("portalWelcomeName");
+      const nameEl = document.getElementById("portalClientName");
+      const phoneEl = document.getElementById("portalClientPhone");
+      const refEl = document.getElementById("meuCodigo");
+      const badgeEl = document.getElementById("loggedUserBadge");
+
+      if (welcomeEl) welcomeEl.textContent = currentProfile.full_name || "Cliente";
+      if (nameEl) nameEl.textContent = currentProfile.full_name || "";
+      if (phoneEl) phoneEl.textContent = currentProfile.phone || "";
+      if (refEl) refEl.textContent = currentProfile.referral_code || "AUTO-VIP";
+      if (badgeEl) badgeEl.textContent = currentProfile.full_name || currentProfile.role;
+
+      const isStaff = ["funcionario", "dono", "saas_owner"].includes(currentProfile.role);
+      const canSeeConfig = currentProfile.role === "saas_owner";
+      document.getElementById("navTabConfig")?.classList.toggle("hidden", !canSeeConfig);
+
+      if (preferredView === "admin" && isStaff) {
+        showView("adminView");
+        document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+      } else {
+        showView("clientView");
+        document.getElementById("clientAuthScreen")?.classList.add("hidden");
+        document.getElementById("clientPortalScreen")?.classList.remove("hidden");
+      }
+    }
+
+    // Cadastro de cliente
+    document.getElementById("clientSignupForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      if (btn) btn.disabled = true;
+
+      try {
+        const full_name = document.getElementById("signupName").value.trim();
+        const email = document.getElementById("signupEmail").value.trim().toLowerCase();
+        const password = document.getElementById("signupPass").value;
+        const phone = document.getElementById("signupPhone").value.trim();
+        const vehicle = document.getElementById("signupVehicle").value.trim();
+        const plate = document.getElementById("signupPlate").value.trim().toUpperCase();
+
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              tenant_id: CONFIG.tenantId,
+              role: "cliente",
+              full_name,
+              phone,
+              vehicle,
+              plate
+            }
+          }
+        });
+        if (error) throw error;
+
+        if (!data.session) {
+          showToast("Conta criada! Confirme seu e-mail para liberar o acesso.");
+          return;
+        }
+        await hydrateSessionAndRoute(data.session, "client");
+        showToast("Cadastro concluído e sessão iniciada.");
+      } catch (err) {
+        showToast(err.message || "Falha ao cadastrar.", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    // Login de cliente
+    document.getElementById("clientLoginForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      if (btn) btn.disabled = true;
+      try {
+        const email = document.getElementById("clientLoginEmail").value.trim().toLowerCase();
+        const password = document.getElementById("clientLoginPass").value;
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await hydrateSessionAndRoute(data.session, "client");
+        showToast("Bem-vindo de volta!");
+      } catch (err) {
+        showToast(err.message || "Falha ao entrar.", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    // Login restrito (staff/admin)
+    document.getElementById("unifiedLoginForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      if (btn) btn.disabled = true;
+      try {
+        const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+        const password = document.getElementById("loginPass").value;
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        const profile = await fetchCurrentProfile(data.user.id);
+        if (!["funcionario", "dono", "saas_owner"].includes(profile.role)) {
+          await sb.auth.signOut();
+          throw new Error("Este usuário não tem permissão para o Acesso Restrito.");
+        }
+        await hydrateSessionAndRoute(data.session, "admin");
+        showToast("Acesso restrito liberado.");
+      } catch (err) {
+        showToast(err.message || "Falha no acesso restrito.", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    // Cadastro restrito
+    document.getElementById("unifiedSignupForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.submitter;
+      if (btn) btn.disabled = true;
+      try {
+        const full_name = document.getElementById("staffSignupName").value.trim();
+        const email = document.getElementById("staffSignupEmail").value.trim().toLowerCase();
+        const password = document.getElementById("staffSignupPass").value;
+        const role = document.getElementById("staffSignupRole").value;
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: { data: { tenant_id: CONFIG.tenantId, role, full_name } }
+        });
+        if (error) throw error;
+        if (!data.session) {
+          showToast("Login restrito criado! Confirme seu e-mail.");
+          return;
+        }
+        await hydrateSessionAndRoute(data.session, "admin");
+        showToast("Login restrito criado com sucesso.");
+      } catch (err) {
+        showToast(err.message || "Falha ao criar login restrito.", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    async function logoutClient() {
+      await sb.auth.signOut();
+      showToast("Você saiu da conta.");
+    }
+
+    async function logoutRestricted() {
+      await sb.auth.signOut();
+      showView("clientView");
+      showToast("Sessão encerrada.");
+    }
+
+    function clearSavedCreds() {
+      showToast("Para segurança, as senhas não são mais gravadas localmente.");
+    }
+
+    // Placeholders seguros para evitar ReferenceError enquanto integra as demais funções
+    function triggerInstallApp() { showToast("Use o menu do navegador para adicionar à tela inicial."); }
+    function openBuySystemModal() { showToast("Entre em contato via WhatsApp para conhecer os planos."); }
+    function openSellPackageModal() { showToast("Módulo de venda de pacotes em integração."); }
+    function shiftMonth() {}
+    function setMonthFromInput() {}
+    function goToday() {}
+    function confirmClientBooking() { showToast("Selecione um horário para agendar."); }
+    function handleFeedbackPhoto() {}
+
+    // Navegação lateral das abas
+    document.querySelectorAll(".nav-item[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Menu mobile
+    document.getElementById("mobileMenuBtn")?.addEventListener("click", () => {
+      document.getElementById("sidebar")?.classList.toggle("-translate-x-full");
+      document.getElementById("sidebarOverlay")?.classList.toggle("hidden");
+    });
+    document.getElementById("sidebarOverlay")?.addEventListener("click", () => {
+      document.getElementById("sidebar")?.classList.add("-translate-x-full");
+      document.getElementById("sidebarOverlay")?.classList.add("hidden");
+    });
+
+    // Sincronização global de sessão
+    sb.auth.onAuthStateChange((_event, session) => {
+      hydrateSessionAndRoute(session).catch(err => showToast(err.message, true));
+    });
+
+    // Inicialização imediata
+    sb.auth.getSession().then(({ data }) => {
+      if (data?.session) {
+        hydrateSessionAndRoute(data.session).catch(err => showToast(err.message, true));
+      }
+    });
+  </script>
+</body>
+</html>
