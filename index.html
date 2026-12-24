@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Shine • Lava Jato</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // =========================================================
+    // CONFIG — Fase 1: identidade/dados deste cliente (tenant).
+    // Precisa rodar ANTES do tailwind.config (logo abaixo), pois
+    // o tema de cores do Tailwind lê os valores daqui.
+    // Para "clonar" o sistema para um novo lava jato, o único
+    // bloco que precisa mudar é este.
+    // =========================================================
+    const CONFIG = {
+      tenantId: "autoshine",          // identificador único deste cliente (sem espaços, minúsculo)
+      businessName: "AUTO SHINE",     // nome exibido no cabeçalho
+      businessSubtitle: "LAVA JATO",  // subtítulo exibido no cabeçalho
+      pageTitle: "Auto Shine • Lava Jato",
+      whatsappNumber: "",             // ex: "5567999998888" (preenchido na Fase 3)
+      // Fase 2: onde mora o status de pagamento deste tenant (fora do navegador do cliente)
+      supabaseUrl: "https://bzxerlrboxnweedrriyw.supabase.co",
+      supabaseAnonKey: "sb_publishable_c0L3YHVEZoVI5yXzAC6q2g_PJPh83DW",
+      colors: {
+        cyan: "#00d4ff",
+        blue: "#00aaff",
+        bg: "#050b18",
+        card: "#0b162c",
+        border: "#142a4e"
+      }
+    };
+  </script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            neon: {
+              cyan: CONFIG.colors.cyan,
+              blue: CONFIG.colors.blue,
+              bg: CONFIG.colors.bg,
+              card: CONFIG.colors.card,
+              border: CONFIG.colors.border
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --neon-cyan: #00d4ff;
+      --neon-blue: #00aaff;
+      --bg-deep: #050b18;
+      --bg-card: #0b162c;
+      --border-color: #142a4e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(0, 212, 255, 0.12), transparent 36%),
+        radial-gradient(circle at 90% 90%, rgba(0, 170, 255, 0.08), transparent 40%);
+      color: #e6f1ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar personalizada */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #040914; }
+    ::-webkit-scrollbar-thumb { background: #16335e; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--neon-cyan); }
+
+    .neon-card {
+      background: linear-gradient(145deg, rgba(11, 22, 44, 0.96), rgba(7, 15, 31, 0.98));
+      border: 1px solid rgba(0, 212, 255, 0.18);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(0, 212, 255, 0.08);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .neon-card:hover {
+      border-color: rgba(0, 212, 255, 0.38);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 212, 255, 0.12);
+    }
+
+    .neon-text { text-shadow: 0 0 12px rgba(0, 212, 255, 0.5); }
+
+    .neon-btn {
+      background: linear-gradient(135deg, var(--neon-cyan), #0077ff);
+      color: #031021;
+      font-weight: 700;
+      box-shadow: 0 0 14px rgba(0, 212, 255, 0.35);
+      transition: all 0.2s ease;
+    }
+    .neon-btn:hover {
+      box-shadow: 0 0 22px rgba(0, 212, 255, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(0, 212, 255, 0.2), rgba(0, 170, 255, 0.04));
+      border-left: 3px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      box-shadow: inset 0 0 14px rgba(0, 212, 255, 0.08);
+    }
+
+    .service-card.selected {
+      border-color: var(--neon-cyan) !important;
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.28), inset 0 0 0 1px rgba(0, 212, 255, 0.45);
+    }
+
+    .cal-day {
+      min-height: 52px;
+      background: rgba(8, 17, 35, 0.8);
+      border: 1px solid rgba(20, 42, 78, 0.9);
+      transition: all 0.15s ease;
+    }
+    .cal-day:hover { border-color: rgba(0, 212, 255, 0.55); background: rgba(12, 28, 56, 0.95); }
+    .cal-day.selected {
+      border-color: var(--neon-cyan) !important;
+      background: rgba(0, 212, 255, 0.16) !important;
+      box-shadow: 0 0 12px rgba(0, 212, 255, 0.25);
+    }
+    .cal-day.today { box-shadow: inset 0 0 0 1px rgba(0, 212, 255, 0.55); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.22s ease forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST / NOTIFICAÇÃO (Sem alert() ou confirm()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[100] hidden max-w-md rounded-xl bg-neon-card border border-neon-cyan/60 px-4 py-3 text-sm text-white shadow-[0_0_24px_rgba(0,212,255,0.28)]"></div>
+
+  <!-- FASE 2: TELA DE BLOQUEIO DO PAINEL DE GESTÃO POR INADIMPLÊNCIA -->
+  <div id="billingLockOverlay" class="hidden fixed inset-0 z-[200] bg-black/85 backdrop-blur flex items-center justify-center p-4">
+    <div class="neon-card rounded-2xl p-6 max-w-sm w-full text-center space-y-3">
+      <div class="text-4xl">🔒</div>
+      <h2 class="text-lg font-extrabold text-white">Acesso ao Painel de Gestão suspenso</h2>
+      <p id="billingLockMessage" class="text-sm text-slate-400">Identificamos uma pendência no pagamento da sua assinatura. Regularize para recuperar o acesso.</p>
+      <button onclick="document.getElementById('billingLockOverlay').classList.add('hidden'); switchAppMode('client');" class="w-full neon-btn py-2.5 rounded-xl text-sm">Voltar ao Portal do Cliente</button>
+    </div>
+  </div>
+
+  <!-- BARRA SUPERIOR FIXA DE ALTERNÂNCIA ENTRE AS DUAS ÁREAS -->
+  <header class="sticky top-0 z-50 bg-neon-bg/95 backdrop-blur border-b border-neon-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-neon-cyan/15 border border-neon-cyan/60 flex items-center justify-center shadow-[0_0_15px_rgba(0,212,255,0.25)]">
+        <svg class="w-6 h-6 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13l2-5a2 2 0 011.9-1.4h10.2A2 2 0 0119 8l2 5M3 13h18M3 13v4a1 1 0 001 1h1a1 1 0 001-1v-1h12v1a1 1 0 001 1h1a1 1 0 001-1v-4" />
+          <circle cx="7.5" cy="15.5" r="1" fill="var(--neon-cyan)" />
+          <circle cx="16.5" cy="15.5" r="1" fill="var(--neon-cyan)" />
+        </svg>
+      </div>
+      <div>
+        <h1 id="bizName" class="text-base sm:text-lg font-extrabold tracking-wider text-white neon-text leading-tight">AUTO SHINE</h1>
+        <p id="bizSubtitle" class="text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] text-neon-cyan">LAVA JATO</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 bg-neon-card border border-neon-border p-1 rounded-2xl">
+      <button id="modeBtnClient" onclick="switchAppMode('client')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-neon-cyan text-[#031021] shadow-[0_0_12px_rgba(0,212,255,0.4)]">
+        Portal do Cliente
+      </button>
+      <button id="modeBtnAdmin" onclick="switchAppMode('admin')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all text-slate-300 hover:text-neon-cyan">
+        Painel de Gestão (Admin)
+      </button>
+      <button id="modeBtnStaff" onclick="switchAppMode('staff')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all text-slate-300 hover:text-neon-cyan">
+        Funcionário
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       ÁREA 1: PORTAL DO CLIENTE
+       ========================================================= -->
+  <div id="clientView" class="flex-1 flex flex-col">
+    <!-- 1A) TELA INICIAL DE CADASTRO / LOGIN POR TELEFONE -->
+    <main id="clientAuthScreen" class="flex-1 flex items-center justify-center p-4 sm:p-8 fade-in">
+      <div class="w-full max-w-md neon-card rounded-3xl p-6 sm:p-8 space-y-6">
+        <div class="text-center space-y-2">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-neon-cyan/15 border border-neon-cyan/50 shadow-[0_0_24px_rgba(0,212,255,0.28)] mb-1">
+            <svg class="w-8 h-8 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+            </svg>
+          </div>
+          <h2 class="text-2xl font-extrabold text-white">Bem-vindo ao Auto Shine</h2>
+          <p class="text-sm text-slate-400">Informe seu telefone para entrar ou fazer seu cadastro. Se o número já existir, recuperamos seus dados automaticamente.</p>
+        </div>
+
+        <form id="clientLoginForm" class="space-y-4">
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Nome completo</label>
+            <input type="text" id="authName" placeholder="Ex: João Pedro" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Telefone (WhatsApp)</label>
+            <input type="tel" id="authPhone" placeholder="(67) 99999-8888" required maxlength="15" class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <p class="text-[11px] text-slate-500 mt-1">O telefone é normalizado (apenas dígitos) para evitar duplicidades.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1.5">Veículo <span class="text-slate-500 font-normal">(opcional)</span></label>
+              <input type="text" id="authVehicle" placeholder="Ex: Civic Prata" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1.5">Placa <span class="text-slate-500 font-normal">(opcional)</span></label>
+              <input type="text" id="authPlate" placeholder="ABC1D23" maxlength="8" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase focus:border-neon-cyan focus:outline-none" />
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2 text-[11px] text-slate-400">
+            <input type="checkbox" id="authConsent" required class="mt-0.5" />
+            <span>Autorizo o uso do meu nome, telefone e dados do veículo para agendamentos e contato pelo WhatsApp. Posso pedir a exclusão desses dados ao estabelecimento.</span>
+          </label>
+
+          <button type="submit" class="w-full neon-btn py-3.5 rounded-xl text-sm tracking-wide">
+            Entrar / Cadastrar e Agendar
+          </button>
+        </form>
+
+        <div class="pt-4 border-t border-neon-border text-center">
+          <p class="text-xs text-slate-500 mb-2">Acesso rápido (cliente já cadastrado):</p>
+          <button type="button" onclick="fillDemoClient()" class="text-xs font-semibold text-neon-cyan hover:underline">
+            Usar conta demo: João Pedro (67) 99123-4567
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 1B) ÁREA LIMITADA DO CLIENTE (SERVIÇOS + CALENDÁRIO DEZ/2026) -->
+    <main id="clientPortalScreen" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 fade-in">
+      <div class="neon-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">Olá, <span id="portalWelcomeName" class="text-neon-cyan neon-text">Cliente</span>!</h2>
+          <p class="text-sm text-slate-400 mt-0.5">Escolha um serviço e reserve um horário disponível em <span data-dt="mesBarra"></span>.</p>
+        </div>
+        <div class="flex flex-col items-start sm:items-end gap-2.5">
+          <div class="rounded-xl bg-neon-cyan/10 border border-neon-cyan/40 px-3.5 py-2 sm:text-right">
+            <div id="portalClientName" class="text-sm font-bold text-white"></div>
+            <div id="portalClientPhone" class="text-xs font-semibold text-neon-cyan"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-3 py-1.5 rounded-xl bg-neon-bg border border-neon-border text-xs text-slate-300">
+            Serviço: <strong id="selectedServiceSummary" class="text-neon-cyan">Lavagem Completa (R$ 80,00)</strong>
+          </span>
+          <button onclick="logoutClient()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20">
+            Trocar conta
+          </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARDS DE SERVIÇOS (somente leitura) -->
+      <section class="space-y-4">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-neon-cyan shadow-[0_0_8px_var(--neon-cyan)]"></span>
+            Nossos Serviços
+          </h3>
+          <p class="text-xs text-slate-400">Clique em um card para selecionar o serviço desejado.</p>
+        </div>
+        <div id="clientServicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- CALENDÁRIO DE DEZEMBRO/2026 (OCULTA QUANTIDADE DE CLIENTES DO DIA) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-white">Calendário — <span data-dt="mes"></span></h3>
+              <p class="text-xs text-slate-400">Selecione um dia para consultar os horários disponíveis.</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40">Hoje: <span data-dt="hoje"></span></span>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-400 uppercase">
+            <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+          </div>
+          <div id="clientCalendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <div class="lg:col-span-5 neon-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-white">Horários em <span id="clientSelectedDateLabel" class="text-neon-cyan">20/12/2026</span></h3>
+              <div class="flex flex-wrap items-center gap-3 mt-2 text-[11px] font-medium">
+                <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span> Livre</span>
+                <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> Ocupado</span>
+                <span class="flex items-center gap-1.5 text-neon-cyan"><span class="w-2.5 h-2.5 rounded-full bg-neon-cyan"></span> Confirmado</span>
+              </div>
+            </div>
+            <div id="clientTimeSlotsGrid" class="grid grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div class="pt-4 border-t border-neon-border space-y-3">
+            <div id="clientBookingPreview" class="text-xs text-slate-300 bg-neon-bg border border-neon-border rounded-xl p-3">
+              Clique em um horário <strong class="text-emerald-400">VERDE (Livre)</strong> para agendar.
+            </div>
+            <button id="confirmClientBookingBtn" onclick="confirmClientBooking()" disabled class="w-full py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed">
+              Confirmar Agendamento
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="neon-card rounded-2xl p-5 space-y-3">
+        <h3 class="text-base font-bold text-white">Meus Agendamentos</h3>
+        <div id="clientMyBookingsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm"></div>
+      </section>
+
+      <!-- AVALIAÇÕES / FEEDBACKS -->
+      <section id="feedbackSection" class="neon-card rounded-2xl p-5 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2"><span class="text-amber-400">★</span> Avaliações dos Clientes</h3>
+          <p class="text-xs text-slate-400">Conte como foi sua experiência. Todos os clientes veem as avaliações abaixo.</p>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <form id="feedbackForm" class="lg:col-span-2 space-y-3">
+            <div id="starPicker" class="flex gap-1 text-3xl"></div>
+            <textarea id="fbText" rows="3" required maxlength="400" placeholder="Escreva seu comentário..." class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none"></textarea>
+            <div class="flex items-center gap-3">
+              <label class="cursor-pointer py-2 px-3 rounded-lg text-xs font-semibold bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40 hover:bg-neon-cyan/25">
+                Adicionar foto
+                <input type="file" id="fbPhoto" accept="image/*" class="hidden" onchange="handleFeedbackPhoto(event)" />
+              </label>
+              <img id="fbPhotoPreview" alt="Prévia" class="hidden w-14 h-14 rounded-lg object-cover border border-neon-border" />
+            </div>
+            <button type="submit" class="w-full neon-btn py-2.5 rounded-xl text-sm">Enviar Avaliação</button>
+          </form>
+          <div class="lg:col-span-3 space-y-3">
+            <div id="fbSummary" class="text-sm text-slate-300"></div>
+            <div id="feedbackWall" class="space-y-3 max-h-[480px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       ÁREA 2: PAINEL DE GESTÃO (ADMIN)
+       ========================================================= -->
+  <div id="adminView" class="hidden flex-1 flex-col md:flex-row">
+    <!-- Botão menu mobile -->
+    <div class="md:hidden flex items-center justify-between px-4 py-2.5 bg-[#071124] border-b border-neon-border">
+      <span class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Menu de Gestão</span>
+      <button id="mobileMenuBtn" class="p-2 rounded-lg border border-neon-border text-neon-cyan" aria-label="Abrir menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+    </div>
+
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/70 z-40 hidden md:hidden"></div>
+
+    <!-- BARRA LATERAL ESQUERDA -->
+    <aside id="sidebar" class="fixed md:sticky top-[65px] left-0 z-40 h-[calc(100vh-65px)] w-64 shrink-0 bg-[#071124] border-r border-neon-border flex flex-col justify-between transform -translate-x-full md:translate-x-0 transition-transform duration-200 overflow-y-auto">
+      <nav class="p-3 space-y-1" id="sideNav">
+        <button data-tab="visao" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4z"/></svg>
+          Visão Geral
+        </button>
+        <button data-tab="agenda" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          Agenda / Calendário
+        </button>
+        <button data-tab="clientes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Clientes & Novos
+        </button>
+        <button data-tab="servicos" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          Serviços & Cards
+        </button>
+        <button data-tab="comprovantes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+          Comprovantes e Reativações
+        </button>
+        <button data-tab="estoque" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          Estoque
+        </button>
+        <button data-tab="financeiro" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Financeiro
+        </button>
+      </nav>
+
+      <!-- ALERTA DE ESTOQUE BAIXO NA LATERAL -->
+      <div class="p-3.5 pb-16 border-t border-neon-border">
+        <div class="rounded-xl bg-neon-card border border-amber-500/40 p-3 shadow-[0_0_15px_rgba(245,158,11,0.08)]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              Estoque Baixo
+            </span>
+            <span id="lowStockCount" class="text-[11px] font-bold text-amber-300">0</span>
+          </div>
+          <div id="sidebarLowStockList" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL DO PAINEL DE GESTÃO -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neon-border">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 id="pageTitle" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Visão Geral</h2>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Microempresa • 1 Funcionário • <span class="text-neon-cyan font-medium"><span data-dt="mesBarra"></span></span></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 border border-neon-border hover:border-neon-cyan/50">Resetar Demo</button>
+          <button onclick="switchTab('agenda')" class="neon-btn px-4 py-2 rounded-xl text-xs">Agenda do Mês</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: VISÃO GERAL -->
+      <section id="tab-visao" class="tab-section space-y-6 fade-in">
+        <!-- 3 Cards Superiores com Donut SVG iguais -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Faturamento do Dia</span>
+              <div id="kpiDayRevenue" class="text-2xl font-extrabold text-white neon-text mt-2">R$ 0,00</div>
+              <div class="text-[11px] text-slate-400 mt-1">Meta diária: R$ 600,00</div>
+            </div>
+            <div class="relative w-16 h-16 shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="#102242" stroke-width="3.2" />
+                <circle id="dayRevenueDonutArc" cx="18" cy="18" r="15.5" fill="none" stroke="var(--neon-cyan)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4" class="transition-all duration-500" />
+              </svg>
+              <span id="kpiGoalPct" class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-neon-cyan">0%</span>
+            </div>
+          </div>
+
+          <div class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-neon-cyan">Faturamento do Mês</span>
+              <div id="kpiMonthRevenue" class="text-2xl font-extrabold text-neon-cyan neon-text mt-2">R$ 0,00</div>
+              <div class="text-[11px] text-slate-400 mt-1">Meta mensal: R$ 10.000</div>
+            </div>
+            <div class="relative w-16 h-16 shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="#102242" stroke-width="3.2" />
+                <circle id="monthRevenueDonutArc" cx="18" cy="18" r="15.5" fill="none" stroke="var(--neon-cyan)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4" class="transition-all duration-500" />
+              </svg>
+              <span id="kpiMonthPct" class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-neon-cyan">0%</span>
+            </div>
+          </div>
+
+          <div class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Capacidade do Dia</span>
+              <div class="mt-2 flex items-baseline gap-1.5">
+                <span id="kpiCapacity" class="text-2xl font-extrabold text-white">0/8</span>
+                <span class="text-[11px] text-slate-400">1 funcionário</span>
+              </div>
+              <div id="capacityStatusText" class="text-xs text-emerald-400 font-medium mt-1">Ritmo tranquilo</div>
+            </div>
+            <div class="relative w-16 h-16 shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="#102242" stroke-width="3.2" />
+                <circle id="capacityDonutArc" cx="18" cy="18" r="15.5" fill="none" stroke="var(--neon-cyan)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4" class="transition-all duration-500" />
+              </svg>
+              <span id="capacityDonutPct" class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-neon-cyan">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila do Dia + Resumo de Clientes (novos/atendimentos) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 neon-card rounded-2xl p-5">
+            <h3 class="text-base font-bold text-white mb-0.5">Fila do Dia (<span data-dt="hoje"></span>)</h3>
+            <p class="text-xs text-slate-400 mb-4">Clique no status para alternar: Confirmado → Ocupado → Lavando → Pronto</p>
+            <div class="overflow-x-auto -mx-2 px-2">
+              <table class="w-full text-left border-collapse min-w-[500px]">
+                <thead>
+                  <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
+                    <th class="py-2.5 px-2">Hora</th>
+                    <th class="py-2.5 px-2">Cliente / Veículo</th>
+                    <th class="py-2.5 px-2">Serviço</th>
+                    <th class="py-2.5 px-2">Valor</th>
+                    <th class="py-2.5 px-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="adminDailyQueueBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="neon-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-white mb-0.5">Resumo de Clientes</h3>
+              <p class="text-xs text-slate-400 mb-4">Formato <strong class="text-neon-cyan">novos/atendimentos</strong> (ex.: 3/5)</p>
+              <div class="space-y-3">
+                <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs text-slate-300 font-medium">Dia (Hoje)</div>
+                    <div class="text-[10px] text-slate-500">novos / atend. do dia</div>
+                  </div>
+                  <span id="dashRatioDay" class="text-xl font-extrabold text-neon-cyan">0/0</span>
+                </div>
+                <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs text-slate-300 font-medium">Semana</div>
+                    <div class="text-[10px] text-slate-500">novos / atend. da semana</div>
+                  </div>
+                  <span id="dashRatioWeek" class="text-xl font-extrabold text-emerald-400">0/0</span>
+                </div>
+                <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs text-slate-300 font-medium">Mês (<span data-dt="mesCurto"></span>)</div>
+                    <div class="text-[10px] text-slate-500">novos / atend. do mês</div>
+                  </div>
+                  <span id="dashRatioMonth" class="text-xl font-extrabold text-white">0/0</span>
+                </div>
+              </div>
+            </div>
+            <button onclick="switchTab('comprovantes')" class="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">
+              Comprovantes e Reativações →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: AGENDA / CALENDÁRIO -->
+      <section id="tab-agenda" class="tab-section hidden space-y-5 fade-in">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 neon-card rounded-2xl p-5 space-y-4">
+            <div>
+              <h3 class="text-lg font-bold text-white">Agenda Mensal — <span data-dt="mes"></span></h3>
+              <p class="text-xs text-slate-400">Clique em um dia para ver o resumo detalhado ao lado.</p>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-400 uppercase">
+              <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+            </div>
+            <div id="adminCalendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
+
+          <div class="lg:col-span-4 neon-card rounded-2xl p-5 space-y-4">
+            <h3 class="text-base font-bold text-white">Resumo do Dia Selecionado</h3>
+            <div class="space-y-2.5">
+              <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
+                <span class="text-xs text-slate-400">Dia</span>
+                <span id="agendaSumDay" class="text-sm font-bold text-neon-cyan">20/12/2026</span>
+              </div>
+              <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
+                <span class="text-xs text-slate-400">Agendamentos</span>
+                <span id="agendaSumBookings" class="text-sm font-bold text-white">0</span>
+              </div>
+              <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
+                <span class="text-xs text-slate-400">Faturamento / Despesas</span>
+                <span id="agendaSumFin" class="text-sm font-bold text-emerald-400">R$ 0 / R$ 0</span>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-neon-border">
+              <h4 class="text-xs font-semibold text-slate-400 uppercase mb-2">Agendamentos do dia</h4>
+              <div id="agendaSumList" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CLIENTES & NOVOS -->
+      <section id="tab-clientes" class="tab-section hidden space-y-5 fade-in">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="neon-card rounded-2xl p-4">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dia (Novos/Atendimentos)</span>
+            <div id="cliRatioDay" class="text-2xl font-extrabold text-neon-cyan mt-2">0/0</div>
+          </div>
+          <div class="neon-card rounded-2xl p-4">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Semana (Novos/Atendimentos)</span>
+            <div id="cliRatioWeek" class="text-2xl font-extrabold text-emerald-400 mt-2">0/0</div>
+          </div>
+          <div class="neon-card rounded-2xl p-4">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mês (Novos/Atendimentos)</span>
+            <div id="cliRatioMonth" class="text-2xl font-extrabold text-white mt-2">0/0</div>
+          </div>
+        </div>
+
+        <div class="neon-card rounded-2xl p-5">
+          <h3 class="text-base font-bold text-white mb-4">Clientes Cadastrados</h3>
+          <div class="overflow-x-auto -mx-2 px-2">
+            <table class="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
+                  <th class="py-2.5 px-2">Nome</th>
+                  <th class="py-2.5 px-2">Celular</th>
+                  <th class="py-2.5 px-2">Veículo</th>
+                  <th class="py-2.5 px-2">Cadastro</th>
+                  <th class="py-2.5 px-2 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="adminClientsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-bold text-white">Feedbacks dos Clientes</h3>
+          <div id="adminFeedbackList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SERVIÇOS & CARDS (EXCLUSIVO DA GESTÃO) -->
+      <section id="tab-servicos" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5">
+          <h3 class="text-base font-bold text-white">Editor de Serviços & Cards</h3>
+          <p class="text-xs text-slate-400">Edite título, preço, duração, descrição, URL da foto ou envie direto pela <strong class="text-neon-cyan">Galeria</strong> ou <strong class="text-emerald-400">Câmera</strong> (salvo em Base64 Data URL).</p>
+        </div>
+        <div id="adminServicesEditorGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- TAB 5: COMPROVANTES E REATIVAÇÕES -->
+      <section id="tab-comprovantes" class="tab-section hidden space-y-5 fade-in">
+        <div class="flex flex-wrap gap-2">
+          <button id="subTabBtnComp" onclick="switchSubTab('comp')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50">
+            1. Comprovantes (Pós-Serviço)
+          </button>
+          <button id="subTabBtnReat" onclick="switchSubTab('reat')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border">
+            2. Reativações (Inativos)
+          </button>
+        </div>
+
+        <div id="subTabComp" class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">Comprovantes (WhatsApp wa.me)</h3>
+              <p class="text-xs text-slate-400">Gira automaticamente entre 5 frases diferentes a cada envio.</p>
+            </div>
+            <span id="lastCompVariationBadge" class="text-xs px-2.5 py-1 rounded-full bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/30">Próxima: #1/5</span>
+          </div>
+          <div class="overflow-x-auto -mx-2 px-2">
+            <table class="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
+                  <th class="py-2.5 px-2">Cliente</th>
+                  <th class="py-2.5 px-2">Serviço</th>
+                  <th class="py-2.5 px-2">Data / Hora</th>
+                  <th class="py-2.5 px-2">Valor</th>
+                  <th class="py-2.5 px-2 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="receiptsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="subTabReat" class="hidden neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">Reativações (WhatsApp wa.me)</h3>
+              <p class="text-xs text-slate-400">Frases rotativas puxando nome, veículo e dias sem vir.</p>
+            </div>
+            <span id="lastReatVariationBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Próxima: #1/5</span>
+          </div>
+          <div class="overflow-x-auto -mx-2 px-2">
+            <table class="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
+                  <th class="py-2.5 px-2">Cliente</th>
+                  <th class="py-2.5 px-2">Veículo</th>
+                  <th class="py-2.5 px-2">Dias s/ vir</th>
+                  <th class="py-2.5 px-2">Último disparo</th>
+                  <th class="py-2.5 px-2 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="reactivationsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: ESTOQUE -->
+      <section id="tab-estoque" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">Adicionar Novo Produto</h3>
+          <form id="newStockForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+            <input id="newStockName" required placeholder="Nome do produto" class="sm:col-span-2 rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+            <input id="newStockQty" type="number" step="0.1" value="1" required placeholder="Qtd" class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+            <input id="newStockUnit" value="L" required placeholder="Unid." class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+            <input id="newStockMin" type="number" value="20" required placeholder="Mínimo %" class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+            <button type="submit" class="neon-btn py-2 px-3 rounded-xl text-xs">+ Adicionar</button>
+          </form>
+        </div>
+
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-white">Controle Completo de Estoque</h3>
+            <span class="text-xs text-slate-400">Edite nome, qtd (-/+), unidade, mínimo % e nível %</span>
+          </div>
+          <div id="adminStockList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: FINANCEIRO -->
+      <section id="tab-financeiro" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-4 max-w-xs space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Escolher dia — <span data-dt="mesCurto"></span></div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-semibold text-slate-400 uppercase"><div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div></div>
+          <div id="finMiniCal" class="grid grid-cols-7 gap-1"></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="neon-card rounded-2xl p-4 space-y-2">
+            <div id="finDayLabel" class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Dia (20/12)</div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finDayIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finDayOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
+            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo Líquido</span><span id="finDayNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
+          </div>
+          <div class="neon-card rounded-2xl p-4 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Mês (<span data-dt="mesCurto"></span>)</div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finMonthIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finMonthOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
+            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo Líquido</span><span id="finMonthNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
+          </div>
+          <div class="neon-card rounded-2xl p-4 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Ano (<span data-dt="ano"></span>)</div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finYearIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finYearOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
+            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo Líquido</span><span id="finYearNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
+          </div>
+        </div>
+
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">Gráfico de Crescimento (Saldo Líquido <span data-dt="ano"></span>)</h3>
+              <p class="text-xs text-slate-400">Azul neon para resultado positivo, vermelho para negativo.</p>
+            </div>
+            <div class="flex items-center gap-4 text-[11px] font-semibold">
+              <span class="flex items-center gap-1.5 text-neon-cyan"><span class="w-3 h-3 rounded bg-neon-cyan"></span> Positivo</span>
+              <span class="flex items-center gap-1.5 text-[#ff4d6d]"><span class="w-3 h-3 rounded bg-[#ff4d6d]"></span> Negativo</span>
+            </div>
+          </div>
+          <div id="growthBarChart" class="w-full h-52 flex items-end justify-between gap-2 pt-6 pb-2 px-2 bg-neon-bg border border-neon-border rounded-xl overflow-x-auto"></div>
+        </div>
+
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">Lançar Nova Despesa</h3>
+          <form id="expenseForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input type="date" id="expDate" required class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+            <input type="text" id="expDesc" placeholder="Descrição (ex: Shampoo)" required class="sm:col-span-2 rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+            <input type="number" id="expValue" step="0.01" placeholder="Valor (R$)" required class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+            <button type="submit" class="sm:col-span-4 neon-btn py-2.5 rounded-xl text-xs">Adicionar Despesa</button>
+          </form>
+        </div>
+
+        <div class="neon-card rounded-2xl p-5">
+          <h3 class="text-base font-bold text-white mb-3">Despesas Registradas</h3>
+          <div id="expensesList" class="divide-y divide-neon-border/60 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- TAB 8: CONFIGURAÇÕES -->
+      <section id="tab-config" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 max-w-2xl space-y-3">
+          <h3 class="text-sm font-bold text-white">Sua conta</h3>
+          <p id="accountInfo" class="text-xs text-slate-400"></p>
+          <button onclick="staffLogout()" class="px-4 py-2 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40">Sair da conta</button>
+        </div>
+        <div class="neon-card rounded-2xl p-5 max-w-2xl space-y-3">
+          <h3 class="text-sm font-bold text-white">Exportar dados (CSV)</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportClientes()" class="neon-btn px-4 py-2 rounded-xl text-xs">Clientes</button>
+            <button onclick="exportFinanceiro()" class="neon-btn px-4 py-2 rounded-xl text-xs">Financeiro</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ÁREA DO FUNCIONÁRIO (ACESSO LIMITADO) -->
+  <div id="staffView" class="hidden flex-1 flex-col">
+    <main class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+      <div id="staffLoginBox" class="max-w-sm mx-auto w-full neon-card rounded-3xl p-6 space-y-4 mt-8">
+        <h2 class="text-xl font-extrabold text-white">Acesso da equipe</h2>
+        <p class="text-xs text-slate-400">Entre com seu e-mail e senha.</p>
+        <form id="staffLoginForm" class="space-y-3">
+          <input id="staffEmail" type="email" autocomplete="username" required placeholder="E-mail" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          <input id="staffPassword" type="password" autocomplete="current-password" required placeholder="Senha" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          <button type="submit" class="w-full neon-btn py-2.5 rounded-xl text-sm">Entrar</button>
+        </form>
+      </div>
+      <div id="staffPanel" class="hidden space-y-6">
+        <div class="neon-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-extrabold text-white">Atendimentos do Dia</h2>
+          <div class="flex items-center gap-2">
+            <input type="date" id="staffDateInput" onchange="staffDate=this.value||TODAY_STR; renderStaff();" class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+            <button onclick="staffLogout()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/10">Sair</button>
+          </div>
+        </div>
+        <div class="neon-card rounded-2xl p-5">
+          <p class="text-xs text-slate-400 mb-3">Toque no status para avançar: Confirmado → Ocupado → Lavando → Pronto</p>
+          <div class="overflow-x-auto -mx-2 px-2">
+            <table class="w-full text-left border-collapse min-w-[480px]">
+              <thead><tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border"><th class="py-2.5 px-2">Hora</th><th class="py-2.5 px-2">Cliente / Veículo</th><th class="py-2.5 px-2">Serviço</th><th class="py-2.5 px-2">Status</th></tr></thead>
+              <tbody id="staffQueueBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-bold text-white">Estoque (ajuste de quantidade)</h3>
+          <div id="staffStockList" class="space-y-2"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ENGRENAGEM DE CONFIGURAÇÕES (SOMENTE GESTÃO) -->
+  <button id="adminGear" onclick="switchTab('config')" title="Configurações" aria-label="Configurações" class="hidden fixed bottom-3 left-3 z-[60] w-9 h-9 rounded-full bg-neon-card border border-neon-border text-slate-300 hover:text-neon-cyan hover:border-neon-cyan/60 items-center justify-center shadow-lg">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+  </button>
+
+  <!-- MODAL DE EDIÇÃO -->
+  <div id="editModal" class="hidden fixed inset-0 z-[90] bg-black/70 flex items-center justify-center p-4">
+    <div class="neon-card rounded-2xl p-5 w-full max-w-md space-y-4">
+      <h3 id="editModalTitle" class="text-base font-bold text-white"></h3>
+      <div id="editModalFields" class="space-y-3"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 border border-neon-border">Cancelar</button>
+        <button onclick="window._modalSave()" class="neon-btn px-4 py-2 rounded-xl text-xs">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT COMPLETO
+       ========================================================= -->
+  <script>
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const toISO = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const NOW = new Date();
+    const TODAY_STR = toISO(NOW);
+    const WEEK_START_STR = toISO(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - ((NOW.getDay() + 6) % 7)));
+    const YEAR = NOW.getFullYear();
+    const MONTH_PREFIX = TODAY_STR.slice(0, 7);
+    const DAYS_IN_MONTH = new Date(YEAR, NOW.getMonth() + 1, 0).getDate();
+    const FIRST_WEEKDAY = new Date(YEAR, NOW.getMonth(), 1).getDay();
+    const MONTH_NAME = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][NOW.getMonth()];
+    const MONTH_SHORT = MONTH_NAME.slice(0, 3);
+    const DAILY_GOAL = 600;
+    const MONTHLY_GOAL = 10000;
+    const DAILY_CAPACITY = 8;
+    const TIME_SLOTS = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+    // O que resta no localStorage agora é só conveniência local deste
+    // dispositivo (sessão de login do cliente, login da equipe, e os
+    // contadores de rotação de mensagem) — os dados de negócio em si
+    // (clientes, agendamentos etc.) vivem no Supabase, compartilhados
+    // entre qualquer aparelho.
+    const KEYS = {
+      logged: `${CONFIG.tenantId}_full_v1_logged`,
+      compIdx: `${CONFIG.tenantId}_full_v1_comp_idx`,
+      reatIdx: `${CONFIG.tenantId}_full_v1_reat_idx`
+    };
+
+    const DEFAULT_SERVICES = [
+      { id: "lav-simples", nome: "Lavagem Simples", preco: 50, duracao: "35 min", desc: "Lavagem externa com shampoo neutro, limpeza de rodas e secagem com microfibra.", fotoUrl: "" },
+      { id: "lav-completa", nome: "Lavagem Completa", preco: 80, duracao: "55 min", desc: "Externa + aspiração interna, painel, vidros e pretinho nos pneus.", fotoUrl: "" },
+      { id: "ducha-cera", nome: "Ducha + Cera", preco: 70, duracao: "45 min", desc: "Ducha técnica seguida de aplicação de cera protetora de alto brilho.", fotoUrl: "" },
+      { id: "higienizacao", nome: "Higienização Interna", preco: 180, duracao: "2h", desc: "Limpeza profunda de bancos, carpetes, teto e plásticos internos.", fotoUrl: "" }
+    ];
+
+    const DEMO_DATA = {
+      clientes: [
+        { id: "c1", nome: "João Pedro", telefone: "67991234567", veiculo: "Civic Prata", placa: "HJK1122", data_cadastro: "2026-11-10", ultima_lavagem: "2026-11-28", ultimo_disparo: "" },
+        { id: "c2", nome: "Patrícia Silva", telefone: "67992345678", veiculo: "HB20 Branco", placa: "OOK3344", data_cadastro: "2026-12-03", ultima_lavagem: "2026-11-22", ultimo_disparo: "" },
+        { id: "c3", nome: "Roberto Dias", telefone: "67993456789", veiculo: "S10 Preta", placa: "NRR7788", data_cadastro: "2026-12-15", ultima_lavagem: "2026-11-15", ultimo_disparo: "2026-12-12" },
+        { id: "c4", nome: "Camila Torres", telefone: "67994567890", veiculo: "Polo Cinza", placa: "QAZ9090", data_cadastro: "2026-12-20", ultima_lavagem: "2026-12-20", ultimo_disparo: "" },
+        { id: "c5", nome: "Carlos Eduardo", telefone: "67991112233", veiculo: "Corolla Preto", placa: "ABC1D23", data_cadastro: "2026-12-20", ultima_lavagem: "2026-12-20", ultimo_disparo: "" }
+      ],
+      agendamentos: [
+        { id: "ag1", data: "2026-12-20", hora: "08:00", clienteId: "c5", cliente: "Carlos Eduardo", telefone: "67991112233", veiculo: "Corolla Preto", servico: "Lavagem Completa", valor: 80, status: "Pronto" },
+        { id: "ag2", data: "2026-12-20", hora: "09:00", clienteId: "c4", cliente: "Camila Torres", telefone: "67994567890", veiculo: "Polo Cinza", servico: "Ducha + Cera", valor: 70, status: "Lavando" },
+        { id: "ag3", data: "2026-12-20", hora: "11:00", clienteId: "c1", cliente: "João Pedro", telefone: "67991234567", veiculo: "Civic Prata", servico: "Lavagem Completa", valor: 80, status: "Confirmado" },
+        { id: "ag4", data: "2026-12-20", hora: "14:00", clienteId: "c2", cliente: "Patrícia Silva", telefone: "67992345678", veiculo: "HB20 Branco", servico: "Lavagem Simples", valor: 50, status: "Ocupado" },
+        { id: "ag5", data: "2026-12-20", hora: "16:00", clienteId: "c3", cliente: "Roberto Dias", telefone: "67993456789", veiculo: "S10 Preta", servico: "Higienização Interna", valor: 180, status: "Ocupado" },
+        { id: "ag6", data: "2026-12-18", hora: "10:00", clienteId: "c4", cliente: "Camila Torres", telefone: "67994567890", veiculo: "Polo Cinza", servico: "Lavagem Completa", valor: 80, status: "Pronto" },
+        { id: "ag7", data: "2026-12-15", hora: "15:00", clienteId: "c3", cliente: "Roberto Dias", telefone: "67993456789", veiculo: "S10 Preta", servico: "Higienização Interna", valor: 180, status: "Pronto" },
+        { id: "ag8", data: "2026-12-10", hora: "09:00", clienteId: "c1", cliente: "João Pedro", telefone: "67991234567", veiculo: "Civic Prata", servico: "Lavagem Completa", valor: 80, status: "Pronto" },
+        { id: "ag9", data: "2026-12-21", hora: "10:00", clienteId: "c2", cliente: "Patrícia Silva", telefone: "67992345678", veiculo: "HB20 Branco", servico: "Ducha + Cera", valor: 70, status: "Ocupado" }
+      ],
+      despesas: [
+        { id: "d1", data: "2026-12-20", descricao: "Shampoo Neutro (reposição)", valor: 58 },
+        { id: "d2", data: "2026-12-20", descricao: "Água / Café pátio", valor: 17 }
+      ],
+      feedbacks: [
+        { id: "f1", clienteId: "c2", nome: "Patrícia Silva", nota: 5, texto: "Meu carro ficou impecável! Atendimento ótimo e pontual.", foto: "", data: "2026-12-18" },
+        { id: "f2", clienteId: "c3", nome: "Roberto Dias", nota: 4, texto: "Higienização muito bem feita. Recomendo!", foto: "", data: "2026-12-16" }
+      ],
+      estoque: [
+        { id: "e1", produto: "Cera Líquida", qtd: 1, unidade: "L", minimo: 20, nivel: 8 },
+        { id: "e2", produto: "Pretinho para Pneus", qtd: 2, unidade: "un", minimo: 20, nivel: 15 },
+        { id: "e3", produto: "Shampoo Neutro", qtd: 13, unidade: "L", minimo: 20, nivel: 65 }
+      ]
+    };
+
+    const RECEIPT_TEMPLATES = [
+      (b) => `Olá, ${b.cliente}! Comprovante Auto Shine: *${b.servico}* concluído em ${formatDateBR(b.data)} às ${b.hora} (${formatBRL(b.valor)}). Obrigado pela preferência!`,
+      (b) => `Oi, ${b.cliente}! Seu ${b.veiculo} ficou brilhando! *${b.servico}* • ${formatDateBR(b.data)} às ${b.hora} • Total: ${formatBRL(b.valor)}. Obrigado por confiar no Auto Shine!`,
+      (b) => `Obrigado pela visita, ${b.cliente}! Confirmamos *${b.servico}* (${formatDateBR(b.data)} às ${b.hora}) no valor de ${formatBRL(b.valor)}. Volte sempre!`,
+      (b) => `Olá, ${b.cliente}! Recibo Auto Shine: *${b.servico}* no ${b.veiculo} em ${formatDateBR(b.data)} às ${b.hora} — ${formatBRL(b.valor)}. Foi um prazer atender você!`,
+      (b) => `${b.cliente}, agradecemos a preferência! Serviço: *${b.servico}* | Data/Hora: ${formatDateBR(b.data)} ${b.hora} | Valor: ${formatBRL(b.valor)}.`
+    ];
+
+    const REACTIVATION_TEMPLATES = [
+      (c, d) => `Oi ${c.nome}, tudo bem? Faz ${d} dias da última lavagem do ${c.veiculo}. Que tal garantir um horário esta semana?`,
+      (c, d) => `Olá, ${c.nome}! Sentimos falta do ${c.veiculo} no Auto Shine (${d} dias sem vir). Temos vagas abertas! Quer reservar?`,
+      (c, d) => `Fala ${c.nome}! Já se passaram ${d} dias desde que cuidamos do ${c.veiculo}. Bora agendar uma lavagem rápida?`,
+      (c, d) => `Oi ${c.nome}! O ${c.veiculo} está há ${d} dias sem banho por aqui. Me avisa o melhor horário que eu separo pra você!`,
+      (c, d) => `E aí, ${c.nome}! Faz ${d} dias da última lavagem do ${c.veiculo}. Quer confirmar seu horário para deixá-lo brilhando?`
+    ];
+
+    let state = { clientes: [], agendamentos: [], despesas: [], estoque: [], feedbacks: [] };
+    let services = [];
+    let loggedClient = null;
+    let selectedServiceId = "lav-completa";
+    let clientSelectedDate = TODAY_STR;
+    let clientSelectedSlot = null;
+    let adminSelectedDate = TODAY_STR;
+    let finSelectedDate = TODAY_STR;
+    let staffDate = TODAY_STR;
+    let fbRating = 0, fbPhotoData = "";
+
+    function normalizePhone(s) { return String(s || "").replace(/\D/g, ""); }
+    function formatPhoneDisplay(s) {
+      const d = normalizePhone(s);
+      if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+      if (d.length === 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+      return s || "-";
+    }
+    function formatBRL(v) { return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+    function formatDateBR(iso) {
+      if (!iso) return "-";
+      const [y, m, d] = String(iso).slice(0, 10).split("-");
+      return `${d}/${m}/${y}`;
+    }
+    function daysSince(iso) {
+      if (!iso) return 0;
+      const d1 = new Date(String(iso).slice(0, 10) + "T12:00:00");
+      const d2 = new Date(TODAY_STR + "T12:00:00");
+      return Math.max(0, Math.floor((d2 - d1) / (1000 * 60 * 60 * 24)));
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => t.classList.add("hidden"), 4000);
+    }
+
+    // =========================================================
+    // Camada de dados — Fase "dados de negócio" no Supabase.
+    // Substitui o antigo localStorage + Google Sheets: agora
+    // clientes, agendamentos, despesas, estoque, feedbacks e
+    // serviços moram direto no banco, compartilhados entre
+    // qualquer dispositivo que abrir este tenant.
+    // =========================================================
+    async function supaRequest(table, { method = "GET", query = "", body, prefer } = {}) {
+      const url = `${CONFIG.supabaseUrl}/rest/v1/${table}?${query}`;
+      const headers = {
+        apikey: CONFIG.supabaseAnonKey,
+        Authorization: `Bearer ${await getToken()}`,
+        "Content-Type": "application/json",
+      };
+      if (prefer) headers["Prefer"] = prefer;
+      const res = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+      if (!res.ok) {
+        const texto = await res.text().catch(() => "");
+        throw new Error(`Supabase ${method} ${table} falhou (${res.status}): ${texto}`);
+      }
+      const texto = await res.text();
+      return texto ? JSON.parse(texto) : null;
+    }
+    async function supaSelectAll(table) {
+      return (await supaRequest(table, { query: `tenant_id=eq.${encodeURIComponent(CONFIG.tenantId)}&select=*` })) || [];
+    }
+    async function supaUpsert(table, rows) {
+      if (!rows || !rows.length) return;
+      const comTenant = rows.map((r) => ({ ...r, tenant_id: CONFIG.tenantId }));
+      await supaRequest(table, {
+        method: "POST",
+        query: "on_conflict=tenant_id,id",
+        body: comTenant,
+        prefer: "resolution=merge-duplicates,return=minimal",
+      });
+    }
+    async function supaDeleteOne(table, id) {
+      await supaRequest(table, {
+        method: "DELETE",
+        query: `tenant_id=eq.${encodeURIComponent(CONFIG.tenantId)}&id=eq.${encodeURIComponent(id)}`,
+      });
+    }
+
+    // Mapeamento entre os nomes usados no JS (camelCase) e as colunas do banco (snake_case)
+    const servicoFromDb = (r) => ({ id: r.id, nome: r.nome, preco: Number(r.preco), duracao: r.duracao, desc: r.descricao || "", fotoUrl: r.foto_url || "" });
+    const servicoToDb = (s) => ({ id: s.id, nome: s.nome, preco: s.preco, duracao: s.duracao, descricao: s.desc || "", foto_url: s.fotoUrl || "" });
+    const agendamentoFromDb = (r) => ({ id: r.id, data: r.data, hora: r.hora, clienteId: r.cliente_id, cliente: r.cliente, telefone: r.telefone, veiculo: r.veiculo, servico: r.servico, valor: Number(r.valor), status: r.status });
+    const agendamentoToDb = (a) => ({ id: a.id, data: a.data, hora: a.hora, cliente_id: a.clienteId, cliente: a.cliente, telefone: a.telefone, veiculo: a.veiculo, servico: a.servico, valor: a.valor, status: a.status });
+    const feedbackFromDb = (r) => ({ id: r.id, clienteId: r.cliente_id, nome: r.nome, nota: r.nota, texto: r.texto, foto: r.foto || "", data: r.data });
+    const feedbackToDb = (f) => ({ id: f.id, cliente_id: f.clienteId, nome: f.nome, nota: f.nota, texto: f.texto, foto: f.foto || "", data: f.data });
+
+    // Salva TUDO que está em memória (state + services) no Supabase. Como é um
+    // upsert por id, chamar isso depois de qualquer alteração é seguro — não
+    // apaga o que não mudou. Exclusões específicas usam supaDeleteOne à parte.
+    async function saveAll() {
+      try {
+        await Promise.all([
+          supaUpsert("clientes", state.clientes),
+          supaUpsert("agendamentos", state.agendamentos.map(agendamentoToDb)),
+          session && supaUpsert("despesas", state.despesas),
+          session && supaUpsert("estoque", state.estoque),
+          supaUpsert("feedbacks", state.feedbacks.map(feedbackToDb)),
+          supaUpsert("servicos", services.map(servicoToDb)),
+        ]);
+      } catch (e) {
+        console.error("Erro ao salvar no Supabase:", e);
+        showToast("Não foi possível salvar agora — verifique sua internet.");
+      }
+    }
+
+    async function loadAll() {
+      try {
+        const [clientes, agRows, despesas, estoque, fbRows, svRows] = await Promise.all([
+          supaSelectAll("clientes"),
+          supaSelectAll("agendamentos"),
+          supaSelectAll("despesas"),
+          supaSelectAll("estoque"),
+          supaSelectAll("feedbacks"),
+          supaSelectAll("servicos"),
+        ]);
+        const semDadosAinda = !clientes.length && !agRows.length && !despesas.length && !estoque.length && !svRows.length;
+        if (semDadosAinda) {
+          // Primeira vez deste tenant: semeia com os dados de demonstração
+          state = JSON.parse(JSON.stringify(DEMO_DATA));
+          services = JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+          await saveAll();
+        } else {
+          state = {
+            clientes,
+            agendamentos: agRows.map(agendamentoFromDb),
+            despesas,
+            estoque,
+            feedbacks: fbRows.map(feedbackFromDb),
+          };
+          services = svRows.length ? svRows.map(servicoFromDb) : JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+        }
+      } catch (e) {
+        console.error("Erro ao carregar dados do Supabase:", e);
+        showToast("Não foi possível carregar os dados agora. Recarregue a página em instantes.");
+        state = { clientes: [], agendamentos: [], despesas: [], estoque: [], feedbacks: [] };
+        services = JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+      }
+    }
+    function resetDemoData() {
+      openModal("Apagar e restaurar a demonstração", [{ id: "conf", label: `Digite ${CONFIG.tenantId} para confirmar`, value: "" }], (vals) => {
+        if (vals.conf !== CONFIG.tenantId) { showToast("Texto diferente. Nada foi alterado."); return false; }
+        doResetDemoData();
+      });
+    }
+    function doResetDemoData() {
+      state = JSON.parse(JSON.stringify(DEMO_DATA));
+      services = JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+      saveAll();
+      renderAdminAll();
+      renderClientPortal();
+      showToast("Dados de demonstração restaurados!");
+    }
+
+    // Fase 2: status de pagamento deste tenant, lido do Supabase.
+    // Começa otimista ("ativo") até a checagem real responder, para não
+    // bloquear ninguém por causa de uma lentidão momentânea de rede.
+    let tenantStatus = "ativo";
+
+    async function checkTenantStatus() {
+      try {
+        const url = `${CONFIG.supabaseUrl}/rest/v1/tenants?id=eq.${encodeURIComponent(CONFIG.tenantId)}&select=status`;
+        const res = await fetch(url, {
+          headers: {
+            apikey: CONFIG.supabaseAnonKey,
+            Authorization: `Bearer ${CONFIG.supabaseAnonKey}`
+          }
+        });
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows[0] && rows[0].status) {
+          tenantStatus = rows[0].status;
+        }
+      } catch (e) {
+        console.warn("Não foi possível verificar o status de pagamento agora; mantendo acesso liberado.", e);
+      }
+      // Se o usuário já estava no painel de gestão quando a resposta chegou, reavalia na hora.
+      const adminView = document.getElementById("adminView");
+      if (adminView && !adminView.classList.contains("hidden")) enforceBillingLock();
+    }
+
+    // Retorna true se bloqueou o acesso (e mostra a tela de bloqueio); false se liberou.
+    function enforceBillingLock() {
+      const overlay = document.getElementById("billingLockOverlay");
+      if (tenantStatus !== "ativo") {
+        document.getElementById("billingLockMessage").textContent = tenantStatus === "suspenso"
+          ? "Sua assinatura está suspensa. Entre em contato com o suporte para reativar."
+          : "Identificamos uma pendência no pagamento da sua assinatura. Regularize para recuperar o acesso.";
+        overlay.classList.remove("hidden");
+        return true;
+      }
+      overlay.classList.add("hidden");
+      return false;
+    }
+
+    function switchAppMode(mode) {
+      if (mode === "admin" && enforceBillingLock()) return;
+      if (mode === "admin" && (!session || session.role !== "dono")) {
+        if (session) return showToast("O Painel de Gestão é só para o dono.");
+        pendingMode = "admin";
+        mode = "staff";
+      } else if (mode === "staff" && !session) {
+        pendingMode = "staff";
+      }
+      if (mode === "admin") document.getElementById("accountInfo").textContent = `${session.nome || ""} (${session.email})`;
+      const views = { client: "clientView", admin: "adminView", staff: "staffView" };
+      const btns = { client: "modeBtnClient", admin: "modeBtnAdmin", staff: "modeBtnStaff" };
+      const on = "px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-neon-cyan text-[#031021] shadow-[0_0_12px_rgba(0,212,255,0.4)]";
+      const off = "px-3.5 py-2 rounded-xl text-xs font-bold transition-all text-slate-300 hover:text-neon-cyan";
+      Object.keys(views).forEach(k => {
+        const v = document.getElementById(views[k]);
+        v.classList.toggle("hidden", k !== mode);
+        if (k !== "client") v.classList.toggle("flex", k === mode);
+        document.getElementById(btns[k]).className = k === mode ? on : off;
+      });
+      const g = document.getElementById("adminGear");
+      g.classList.toggle("hidden", mode !== "admin");
+      g.classList.toggle("flex", mode === "admin");
+      if (mode === "admin") renderAdminAll();
+      if (mode === "staff") renderStaff();
+      if (mode === "client") updateClientViewState();
+    }
+
+    // === PORTAL DO CLIENTE ===
+    function fillDemoClient() {
+      document.getElementById("authName").value = "João Pedro";
+      document.getElementById("authPhone").value = "(67) 99123-4567";
+      document.getElementById("authVehicle").value = "Civic Prata";
+      document.getElementById("authPlate").value = "HJK1122";
+    }
+
+    document.getElementById("clientLoginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("authName").value.trim();
+      const phone = normalizePhone(document.getElementById("authPhone").value);
+      const veiculo = document.getElementById("authVehicle").value.trim();
+      const placa = document.getElementById("authPlate").value.trim().toUpperCase();
+      if (phone.length < 10) return showToast("Digite um telefone válido com DDD.");
+
+      const existing = state.clientes.find(c => normalizePhone(c.telefone) === phone);
+      if (existing) {
+        loggedClient = existing;
+        localStorage.setItem(KEYS.logged, JSON.stringify(existing));
+        showToast(`Bem-vindo de volta, ${existing.nome}! Seus dados foram recuperados.`);
+      } else {
+        const novo = {
+          id: "c" + Date.now(), nome, telefone: phone,
+          veiculo: veiculo || "Não informado", placa: placa || "-",
+          data_cadastro: TODAY_STR, ultima_lavagem: "", ultimo_disparo: ""
+        };
+        state.clientes.push(novo);
+        saveAll();
+        loggedClient = novo;
+        localStorage.setItem(KEYS.logged, JSON.stringify(novo));
+        showToast(`Cadastro realizado! Bem-vindo, ${novo.nome}.`);
+      }
+      updateClientViewState();
+    });
+
+    function logoutClient() {
+      loggedClient = null;
+      localStorage.removeItem(KEYS.logged);
+      clientSelectedSlot = null;
+      updateClientViewState();
+    }
+
+    function updateClientViewState() {
+      const auth = document.getElementById("clientAuthScreen");
+      const portal = document.getElementById("clientPortalScreen");
+      if (loggedClient) {
+        auth.classList.add("hidden");
+        portal.classList.remove("hidden");
+        document.getElementById("portalWelcomeName").textContent = loggedClient.nome;
+        document.getElementById("portalClientName").textContent = loggedClient.nome;
+        document.getElementById("portalClientPhone").textContent = formatPhoneDisplay(loggedClient.telefone);
+        renderClientPortal();
+      } else {
+        portal.classList.add("hidden");
+        auth.classList.remove("hidden");
+      }
+    }
+
+    function renderClientPortal() {
+      renderClientServices();
+      renderClientCalendar();
+      renderClientTimeSlots();
+      renderClientMyBookings();
+      renderStarPicker();
+      renderFeedbacks();
+    }
+
+    function renderClientServices() {
+      const grid = document.getElementById("clientServicesGrid");
+      const sel = services.find(s => s.id === selectedServiceId) || services[0];
+      document.getElementById("selectedServiceSummary").textContent = `${sel.nome} (${formatBRL(sel.preco)})`;
+
+      grid.innerHTML = services.map(s => {
+        const isSel = s.id === selectedServiceId;
+        const photoHtml = s.fotoUrl
+          ? `<img src="${s.fotoUrl}" alt="${s.nome}" onerror="this.style.display='none'" class="w-full h-full object-cover" />`
+          : `<div class="w-full h-full bg-gradient-to-br from-[#002b5c] via-[#071833] to-neon-cyan/25 flex flex-col items-center justify-center gap-1 text-neon-cyan">
+               <svg class="w-9 h-9 opacity-85" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13l2-5a2 2 0 011.9-1.4h10.2A2 2 0 0119 8l2 5M3 13h18M3 13v4a1 1 0 001 1h1a1 1 0 001-1v-1h12v1a1 1 0 001 1h1a1 1 0 001-1v-4"/></svg>
+               <span class="text-[10px] font-semibold uppercase tracking-wider opacity-75">Foto do Serviço</span>
+             </div>`;
+        return `
+          <div onclick="selectedServiceId='${s.id}'; renderClientServices(); updateBookingPreview();" class="service-card neon-card rounded-2xl overflow-hidden cursor-pointer flex flex-col ${isSel ? 'selected' : ''}">
+            <div class="relative h-32 w-full overflow-hidden border-b border-neon-border">
+              ${photoHtml}
+              <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-bold text-neon-cyan">${s.duracao}</span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-white text-sm">${s.nome}</h4>
+                <p class="text-xs text-slate-400 mt-1">${s.desc}</p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-neon-border/70">
+                <span class="text-lg font-extrabold text-neon-cyan">${formatBRL(s.preco)}</span>
+                <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${isSel ? 'bg-neon-cyan text-[#031021]' : 'bg-neon-cyan/15 text-neon-cyan'}">${isSel ? 'Selecionado' : 'Escolher'}</span>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // Calendário do Cliente: NÃO mostra quantidade de clientes do dia
+    function renderClientCalendar() {
+      const grid = document.getElementById("clientCalendarGrid");
+      grid.innerHTML = "";
+      for (let i = 0; i < FIRST_WEEKDAY; i++) grid.innerHTML += `<div></div>`;
+      for (let day = 1; day <= DAYS_IN_MONTH; day++) {
+        const dStr = `${MONTH_PREFIX}-${pad2(day)}`;
+        const isSel = dStr === clientSelectedDate;
+        const isToday = dStr === TODAY_STR;
+        const btn = document.createElement("button");
+        const isPast = dStr < TODAY_STR;
+        btn.className = `cal-day rounded-xl p-2 flex items-center justify-center ${isSel ? 'selected' : ''} ${isToday ? 'today' : ''} ${isPast ? 'opacity-30 cursor-not-allowed' : ''}`;
+        btn.onclick = () => {
+          if (isPast) return;
+          clientSelectedDate = dStr;
+          clientSelectedSlot = null;
+          renderClientCalendar();
+          renderClientTimeSlots();
+          updateBookingPreview();
+        };
+        btn.innerHTML = `<span class="text-xs font-bold ${isToday ? 'text-neon-cyan' : 'text-white'}">${day}</span>`;
+        grid.appendChild(btn);
+      }
+      document.getElementById("clientSelectedDateLabel").textContent = formatDateBR(clientSelectedDate);
+    }
+
+    function renderClientTimeSlots() {
+      const grid = document.getElementById("clientTimeSlotsGrid");
+      const dayItems = state.agendamentos.filter(a => a.data === clientSelectedDate);
+      grid.innerHTML = TIME_SLOTS.map(slot => {
+        const found = dayItems.find(a => a.hora === slot);
+        if (found) {
+          const isConfirmed = found.status === "Confirmado" || (loggedClient && found.clienteId === loggedClient.id);
+          if (isConfirmed) {
+            return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-neon-cyan/20 border-neon-cyan text-neon-cyan">${slot} • Confirmado</button>`;
+          }
+          return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-[#ef4444]/15 border-[#ef4444]/70 text-rose-400 cursor-not-allowed">${slot} • Ocupado</button>`;
+        }
+        const isSel = clientSelectedSlot === slot;
+        return `<button onclick="clientSelectedSlot='${slot}'; renderClientTimeSlots(); updateBookingPreview();" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
+          isSel ? 'bg-[#10b981] text-[#031021] border-[#10b981]' : 'bg-[#10b981]/15 border-[#10b981]/70 text-emerald-300 hover:bg-[#10b981]/25'
+        }">${slot} • Livre</button>`;
+      }).join("");
+    }
+
+    function updateBookingPreview() {
+      const box = document.getElementById("clientBookingPreview");
+      const btn = document.getElementById("confirmClientBookingBtn");
+      const srv = services.find(s => s.id === selectedServiceId) || services[0];
+      if (!clientSelectedSlot) {
+        box.innerHTML = `Clique em um horário <strong class="text-emerald-400">VERDE (Livre)</strong> para agendar.`;
+        btn.disabled = true;
+        btn.className = "w-full py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed";
+        return;
+      }
+      box.innerHTML = `Confirmar <strong class="text-white">${srv.nome}</strong> em <strong class="text-neon-cyan">${formatDateBR(clientSelectedDate)} às ${clientSelectedSlot}</strong> por <strong class="text-emerald-400">${formatBRL(srv.preco)}</strong>?`;
+      btn.disabled = false;
+      btn.className = "w-full neon-btn py-3 rounded-xl text-sm";
+    }
+
+    function confirmClientBooking() {
+      if (!loggedClient || !clientSelectedSlot) return;
+      const srv = services.find(s => s.id === selectedServiceId) || services[0];
+      state.agendamentos.push({
+        id: "ag" + Date.now(), data: clientSelectedDate, hora: clientSelectedSlot,
+        clienteId: loggedClient.id, cliente: loggedClient.nome, telefone: loggedClient.telefone,
+        veiculo: loggedClient.veiculo || "Veículo", servico: srv.nome, valor: srv.preco, status: "Confirmado"
+      });
+      saveAll();
+      clientSelectedSlot = null;
+      renderClientPortal();
+      updateBookingPreview();
+      showToast("Agendamento confirmado com sucesso!");
+    }
+
+    function renderClientMyBookings() {
+      const box = document.getElementById("clientMyBookingsList");
+      const mine = state.agendamentos.filter(a => loggedClient && a.clienteId === loggedClient.id).sort((a,b) => b.data.localeCompare(a.data));
+      box.innerHTML = mine.length ? mine.map(b => `
+        <div class="rounded-xl bg-neon-bg border border-neon-cyan/35 p-3.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-neon-cyan">${formatDateBR(b.data)} • ${b.hora}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neon-cyan/20 text-neon-cyan">${b.status}</span>
+          </div>
+          <div class="text-xs text-slate-300 mb-0.5">Cliente: <strong class="text-white">${esc(b.cliente)}</strong></div>
+          <div class="font-bold text-white text-sm">${b.servico}</div>
+          <div class="text-xs text-slate-400 mt-0.5">${b.veiculo} • <strong class="text-white">${formatBRL(b.valor)}</strong></div>
+        </div>`).join("") : `<div class="text-slate-400 text-xs">Você ainda não possui agendamentos.</div>`;
+    }
+
+    // === PAINEL DE GESTÃO (ADMIN) ===
+    const TAB_TITLES = {
+      visao: "Visão Geral", agenda: "Agenda / Calendário", clientes: "Clientes & Novos",
+      servicos: "Serviços & Cards", comprovantes: "Comprovantes e Reativações",
+      estoque: "Estoque", financeiro: "Financeiro", config: "Configurações"
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-section").forEach(el => el.classList.add("hidden"));
+      document.getElementById(`tab-${tabId}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabId));
+      document.getElementById("pageTitle").textContent = TAB_TITLES[tabId] || "Visão Geral";
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("sidebarOverlay").classList.add("hidden");
+    }
+
+    document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.remove("-translate-x-full");
+      document.getElementById("sidebarOverlay").classList.remove("hidden");
+    });
+    document.getElementById("sidebarOverlay").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("sidebarOverlay").classList.add("hidden");
+    });
+
+    function switchSubTab(sub) {
+      const comp = sub === "comp";
+      document.getElementById("subTabComp").classList.toggle("hidden", !comp);
+      document.getElementById("subTabReat").classList.toggle("hidden", comp);
+      document.getElementById("subTabBtnComp").className = comp ? "px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50" : "px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border";
+      document.getElementById("subTabBtnReat").className = !comp ? "px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50" : "px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border";
+    }
+
+    function renderAdminAll() {
+      const dayItems = state.agendamentos.filter(a => a.data === TODAY_STR);
+      const weekItems = state.agendamentos.filter(a => a.data >= WEEK_START_STR && a.data <= TODAY_STR);
+      const monthItems = state.agendamentos.filter(a => String(a.data).startsWith(MONTH_PREFIX));
+
+      const dayRev = dayItems.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const monthRev = monthItems.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const circum = 97.4;
+
+      // 3 Donut SVG iguais
+      document.getElementById("kpiDayRevenue").textContent = formatBRL(dayRev);
+      const dayPct = Math.min(100, Math.round((dayRev / DAILY_GOAL) * 100));
+      document.getElementById("kpiGoalPct").textContent = `${dayPct}%`;
+      document.getElementById("dayRevenueDonutArc").style.strokeDashoffset = (circum - (circum * dayPct) / 100).toFixed(1);
+
+      document.getElementById("kpiMonthRevenue").textContent = formatBRL(monthRev);
+      const monthPct = Math.min(100, Math.round((monthRev / MONTHLY_GOAL) * 100));
+      document.getElementById("kpiMonthPct").textContent = `${monthPct}%`;
+      document.getElementById("monthRevenueDonutArc").style.strokeDashoffset = (circum - (circum * monthPct) / 100).toFixed(1);
+
+      const capPct = Math.min(100, Math.round((dayItems.length / DAILY_CAPACITY) * 100));
+      document.getElementById("kpiCapacity").textContent = `${dayItems.length}/${DAILY_CAPACITY}`;
+      document.getElementById("capacityDonutPct").textContent = `${capPct}%`;
+      document.getElementById("capacityDonutArc").style.strokeDashoffset = (circum - (circum * capPct) / 100).toFixed(1);
+      document.getElementById("capacityStatusText").textContent = capPct >= 90 ? "Lotado" : capPct >= 60 ? "Movimento bom" : "Ritmo tranquilo";
+
+      // Resumo de Clientes (novos/atendimentos)
+      const novosDay = state.clientes.filter(c => c.data_cadastro === TODAY_STR).length;
+      const novosWeek = state.clientes.filter(c => c.data_cadastro >= WEEK_START_STR && c.data_cadastro <= TODAY_STR).length;
+      const novosMonth = state.clientes.filter(c => String(c.data_cadastro).startsWith(MONTH_PREFIX)).length;
+      ["dashRatioDay", "cliRatioDay"].forEach(id => document.getElementById(id).textContent = `${novosDay}/${dayItems.length}`);
+      ["dashRatioWeek", "cliRatioWeek"].forEach(id => document.getElementById(id).textContent = `${novosWeek}/${weekItems.length}`);
+      ["dashRatioMonth", "cliRatioMonth"].forEach(id => document.getElementById(id).textContent = `${novosMonth}/${monthItems.length}`);
+
+      // Fila do Dia
+      document.getElementById("adminDailyQueueBody").innerHTML = dayItems.length ? dayItems.map(a => {
+        const cls = a.status === "Pronto" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                  : a.status === "Lavando" ? "bg-neon-cyan/20 text-neon-cyan border-neon-cyan/50"
+                  : a.status === "Confirmado" ? "bg-blue-500/20 text-blue-300 border-blue-500/40"
+                  : "bg-rose-500/20 text-rose-300 border-rose-500/40";
+        return `
+          <tr>
+            <td class="py-2.5 px-2 font-bold text-neon-cyan">${a.hora}</td>
+            <td class="py-2.5 px-2"><div class="font-semibold text-white">${esc(a.cliente)}</div><div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
+            <td class="py-2.5 px-2 text-slate-300">${a.servico}</td>
+            <td class="py-2.5 px-2 font-semibold text-white">${formatBRL(a.valor)}</td>
+            <td class="py-2.5 px-2"><button onclick="cycleAdminStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${cls}">${a.status}</button></td>
+          </tr>`;
+      }).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum atendimento hoje.</td></tr>`;
+
+      // Tabela Clientes
+      document.getElementById("adminClientsTableBody").innerHTML = state.clientes.map(c => `
+        <tr>
+          <td class="py-2.5 px-2 font-semibold text-white">${esc(c.nome)}</td>
+          <td class="py-2.5 px-2 text-neon-cyan">${formatPhoneDisplay(c.telefone)}</td>
+          <td class="py-2.5 px-2 text-slate-300">${esc(c.veiculo)}${c.placa && c.placa !== "-" ? " • " + esc(c.placa) : ""}</td>
+          <td class="py-2.5 px-2 text-slate-400">${formatDateBR(c.data_cadastro)}</td>
+          <td class="py-2.5 px-2 text-right"><button onclick="openEditClient('${c.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40">Editar</button></td>
+        </tr>`).join("");
+
+      // Comprovantes (somente serviços concluídos) e Reativações
+      const done = state.agendamentos.filter(b => b.status === "Pronto").sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora)).slice(0, 15);
+      document.getElementById("receiptsTableBody").innerHTML = done.length ? done.map(b => `
+        <tr>
+          <td class="py-2.5 px-2 font-semibold text-white">${esc(b.cliente)}</td>
+          <td class="py-2.5 px-2 text-slate-300">${b.servico}</td>
+          <td class="py-2.5 px-2 text-slate-400">${formatDateBR(b.data)} • ${b.hora}</td>
+          <td class="py-2.5 px-2 font-bold text-neon-cyan">${formatBRL(b.valor)}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">
+            <button onclick="openEditBooking('${b.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-700/40 text-slate-200 border border-slate-500/50 mr-1">Editar</button>
+            <button onclick="sendReceiptWA('${b.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40">Enviar Comprovante</button>
+          </td>
+        </tr>`).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum serviço concluído ainda.</td></tr>`;
+
+      const reat = [...state.clientes].sort((a, b) => daysSince(b.ultima_lavagem) - daysSince(a.ultima_lavagem));
+      document.getElementById("reactivationsTableBody").innerHTML = reat.map(c => `
+        <tr>
+          <td class="py-2.5 px-2 font-semibold text-white">${esc(c.nome)}</td>
+          <td class="py-2.5 px-2 text-slate-300">${esc(c.veiculo)}</td>
+          <td class="py-2.5 px-2 font-bold text-amber-300">${c.ultima_lavagem ? daysSince(c.ultima_lavagem) + " dias" : "—"}</td>
+          <td class="py-2.5 px-2 text-slate-400">${c.ultimo_disparo ? formatDateBR(c.ultimo_disparo) : "Nunca"}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">
+            <button onclick="openEditClient('${c.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-700/40 text-slate-200 border border-slate-500/50 mr-1">Editar</button>
+            <button onclick="sendReactivationWA('${c.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Reativar (wa.me)</button>
+          </td>
+        </tr>`).join("");
+
+      // Editor de Serviços & Cards (URL + Galeria + Câmera)
+      document.getElementById("adminServicesEditorGrid").innerHTML = services.map((s, i) => `
+        <div class="neon-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-neon-cyan uppercase">Card #${i + 1}</span>
+          </div>
+          <div class="h-28 w-full rounded-xl overflow-hidden border border-neon-border bg-neon-bg flex items-center justify-center">
+            ${s.fotoUrl ? `<img src="${s.fotoUrl}" alt="${s.nome}" class="w-full h-full object-cover" />` : `<span class="text-[11px] text-slate-500">Sem foto definida</span>`}
+          </div>
+          <input id="srv-nome-${s.id}" value="${s.nome}" placeholder="Título" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="srv-preco-${s.id}" type="number" step="0.01" value="${s.preco}" placeholder="Preço (R$)" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+            <input id="srv-dur-${s.id}" value="${s.duracao}" placeholder="Duração" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
+          </div>
+          <textarea id="srv-desc-${s.id}" rows="2" placeholder="Descrição do serviço" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white">${s.desc}</textarea>
+          <input id="srv-foto-${s.id}" value="${s.fotoUrl || ''}" placeholder="URL da foto (opcional)" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer py-2 px-3 rounded-lg text-xs font-semibold text-center bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40 hover:bg-neon-cyan/25">
+              Galeria
+              <input type="file" accept="image/*" class="hidden" onchange="handleServiceImageUpload(event, '${s.id}')" />
+            </label>
+            <label class="cursor-pointer py-2 px-3 rounded-lg text-xs font-semibold text-center bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25">
+              Câmera
+              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleServiceImageUpload(event, '${s.id}')" />
+            </label>
+          </div>
+          <button onclick="saveServiceCard('${s.id}')" class="w-full neon-btn py-2 rounded-xl text-xs">Salvar Alterações</button>
+        </div>`).join("");
+
+      // Estoque e Alerta Lateral
+      const low = state.estoque.filter(i => Number(i.nivel) <= Number(i.minimo ?? 20));
+      document.getElementById("lowStockCount").textContent = `${low.length}`;
+      document.getElementById("sidebarLowStockList").innerHTML = low.length
+        ? low.map(i => `<div class="flex justify-between"><span class="text-slate-200">${i.produto}</span><span class="font-bold text-amber-300">${i.nivel}%</span></div>`).join("")
+        : `<div class="text-emerald-400">Tudo em nível seguro!</div>`;
+
+      document.getElementById("adminStockList").innerHTML = state.estoque.map(i => {
+        const isLow = Number(i.nivel) <= Number(i.minimo ?? 20);
+        return `
+        <div class="rounded-xl bg-neon-bg border ${isLow ? 'border-amber-500/45' : 'border-neon-border'} p-3.5 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <input id="stk-nome-${i.id}" value="${i.produto}" placeholder="Nome" class="sm:col-span-4 rounded-lg bg-neon-card border border-neon-border px-2.5 py-1.5 text-xs text-white" />
+            <div class="sm:col-span-3 flex items-center gap-1">
+              <button type="button" onclick="adjustStockQty('${i.id}', -1)" class="w-7 h-7 rounded-lg bg-neon-card border border-neon-border text-white font-bold">-</button>
+              <input id="stk-qtd-${i.id}" type="number" step="0.1" value="${i.qtd ?? 0}" class="w-full rounded-lg bg-neon-card border border-neon-border px-2 py-1.5 text-xs text-center text-white" />
+              <button type="button" onclick="adjustStockQty('${i.id}', 1)" class="w-7 h-7 rounded-lg bg-neon-card border border-neon-border text-white font-bold">+</button>
+            </div>
+            <input id="stk-unid-${i.id}" value="${i.unidade || 'un'}" placeholder="Unid." class="sm:col-span-1 rounded-lg bg-neon-card border border-neon-border px-2 py-1.5 text-xs text-center text-white" />
+            <input id="stk-min-${i.id}" type="number" value="${i.minimo ?? 20}" title="Mínimo (%)" placeholder="Min%" class="sm:col-span-2 rounded-lg bg-neon-card border border-neon-border px-2 py-1.5 text-xs text-white" />
+            <input id="stk-niv-${i.id}" type="number" min="0" max="100" value="${i.nivel ?? 0}" title="Nível atual (%)" placeholder="%" class="sm:col-span-2 rounded-lg bg-neon-card border border-neon-border px-2 py-1.5 text-xs text-white" />
+          </div>
+          <div class="w-full h-2 bg-neon-card rounded-full overflow-hidden">
+            <div class="h-full ${isLow ? 'bg-amber-400' : 'bg-neon-cyan'}" style="width:${Math.min(100, Math.max(0, Number(i.nivel || 0)))}%"></div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button onclick="saveStockItem('${i.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40">Salvar</button>
+            <button onclick="deleteStockItem('${i.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40">Excluir</button>
+          </div>
+        </div>`;
+      }).join("");
+
+      // Despesas + Financeiro
+      document.getElementById("expensesList").innerHTML = state.despesas.map(d => `
+        <div class="py-2.5 flex justify-between items-center">
+          <div><div class="text-white font-medium">${d.descricao}</div><div class="text-[11px] text-slate-400">${formatDateBR(d.data)}</div></div>
+          <span class="font-bold text-rose-400">- ${formatBRL(d.valor)}</span>
+        </div>`).join("");
+
+      renderFinanceSummaryAndChart();
+      renderAdminCalendar();
+      updateVariationBadges();
+      renderFeedbacks();
+      renderStaff();
+    }
+
+    function handleServiceImageUpload(event, id) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const s = services.find(x => x.id === id);
+        if (!s) return;
+        s.fotoUrl = reader.result;
+        saveAll();
+        renderClientServices();
+        renderAdminAll();
+        showToast(`Foto atualizada no card "${s.nome}"!`);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveServiceCard(id) {
+      const s = services.find(x => x.id === id);
+      if (!s) return;
+      s.nome = document.getElementById(`srv-nome-${id}`).value.trim() || s.nome;
+      s.preco = Number(document.getElementById(`srv-preco-${id}`).value || 0);
+      s.duracao = document.getElementById(`srv-dur-${id}`).value.trim() || s.duracao;
+      s.desc = document.getElementById(`srv-desc-${id}`).value.trim();
+      s.fotoUrl = document.getElementById(`srv-foto-${id}`).value.trim();
+      saveAll();
+      renderClientServices();
+      showToast(`Card "${s.nome}" atualizado no Portal do Cliente!`);
+    }
+
+    function adjustStockQty(id, delta) {
+      const item = state.estoque.find(x => x.id === id);
+      if (!item) return;
+      item.qtd = Math.max(0, Number((Number(item.qtd || 0) + delta).toFixed(1)));
+      saveAll();
+      renderAdminAll();
+    }
+
+    function saveStockItem(id) {
+      const item = state.estoque.find(x => x.id === id);
+      if (!item) return;
+      item.produto = document.getElementById(`stk-nome-${id}`).value.trim() || item.produto;
+      item.qtd = Number(document.getElementById(`stk-qtd-${id}`).value || 0);
+      item.unidade = document.getElementById(`stk-unid-${id}`).value.trim() || "un";
+      item.minimo = Number(document.getElementById(`stk-min-${id}`).value || 20);
+      item.nivel = Math.min(100, Math.max(0, Number(document.getElementById(`stk-niv-${id}`).value || 0)));
+      saveAll();
+      renderAdminAll();
+      showToast(`Estoque "${item.produto}" atualizado!`);
+    }
+
+    function deleteStockItem(id) {
+      state.estoque = state.estoque.filter(x => x.id !== id);
+      supaDeleteOne("estoque", id).catch(e => console.error("Erro ao excluir item do estoque:", e));
+      renderAdminAll();
+      showToast("Produto removido do estoque.");
+    }
+
+    document.getElementById("newStockForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const produto = document.getElementById("newStockName").value.trim();
+      const qtd = Number(document.getElementById("newStockQty").value || 0);
+      const unidade = document.getElementById("newStockUnit").value.trim() || "un";
+      const minimo = Number(document.getElementById("newStockMin").value || 20);
+      state.estoque.push({ id: "e" + Date.now(), produto, qtd, unidade, minimo, nivel: 100 });
+      saveAll();
+      e.target.reset();
+      document.getElementById("newStockQty").value = 1;
+      document.getElementById("newStockUnit").value = "L";
+      document.getElementById("newStockMin").value = 20;
+      renderAdminAll();
+      showToast(`"${produto}" adicionado ao estoque!`);
+    });
+
+    function renderFinanceSummaryAndChart() {
+      const dayIn = state.agendamentos.filter(a => a.data === finSelectedDate).reduce((s, a) => s + Number(a.valor || 0), 0);
+      const dayOut = state.despesas.filter(d => d.data === finSelectedDate).reduce((s, d) => s + Number(d.valor || 0), 0);
+      const monthIn = state.agendamentos.filter(a => String(a.data).startsWith(MONTH_PREFIX)).reduce((s, a) => s + Number(a.valor || 0), 0);
+      const monthOut = state.despesas.filter(d => String(d.data).startsWith(MONTH_PREFIX)).reduce((s, d) => s + Number(d.valor || 0), 0);
+
+      const monthlyLabels = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+      const somaDe = (lista, prefixo) => lista.filter(x => String(x.data).startsWith(prefixo)).reduce((t, x) => t + Number(x.valor || 0), 0);
+      const baseNet = monthlyLabels.map((_, i) => somaDe(state.agendamentos, `${YEAR}-${pad2(i + 1)}`) - somaDe(state.despesas, `${YEAR}-${pad2(i + 1)}`));
+      const yearIn = somaDe(state.agendamentos, `${YEAR}-`);
+      const yearOut = somaDe(state.despesas, `${YEAR}-`);
+      document.getElementById("finDayLabel").textContent = `Resumo do Dia (${formatDateBR(finSelectedDate).slice(0, 5)})`;
+      renderFinMiniCal();
+
+      const setCard = (prefix, inc, out) => {
+        const net = inc - out;
+        document.getElementById(`${prefix}In`).textContent = formatBRL(inc);
+        document.getElementById(`${prefix}Out`).textContent = formatBRL(out);
+        const netEl = document.getElementById(`${prefix}Net`);
+        netEl.textContent = formatBRL(net);
+        netEl.className = `font-extrabold ${net >= 0 ? 'text-neon-cyan' : 'text-[#ff4d6d]'}`;
+      };
+      setCard("finDay", dayIn, dayOut);
+      setCard("finMonth", monthIn, monthOut);
+      setCard("finYear", yearIn, yearOut);
+
+      const maxAbs = Math.max(500, ...baseNet.map(v => Math.abs(v)));
+      document.getElementById("growthBarChart").innerHTML = monthlyLabels.map((lbl, idx) => {
+        const val = baseNet[idx];
+        const isPos = val >= 0;
+        const hPct = Math.max(12, Math.round((Math.abs(val) / maxAbs) * 100));
+        return `
+          <div class="flex-1 min-w-[34px] flex flex-col items-center justify-end h-full gap-1" title="${lbl}: ${formatBRL(val)}">
+            <span class="text-[9px] font-bold ${isPos ? 'text-neon-cyan' : 'text-[#ff4d6d]'}">${val >= 0 ? '+' : ''}${Math.round(val)}</span>
+            <div class="w-full max-w-[28px] rounded-t-md" style="height:${hPct}%; background:${isPos ? 'linear-gradient(180deg,var(--neon-cyan),#0077ff)' : 'linear-gradient(180deg,#ff4d6d,#c9184a)'}; box-shadow:0 0 10px ${isPos ? 'rgba(0,212,255,0.35)' : 'rgba(255,77,109,0.35)'};"></div>
+            <span class="text-[10px] font-semibold text-slate-400">${lbl}</span>
+          </div>`;
+      }).join("");
+    }
+
+    function renderAdminCalendar() {
+      const acg = document.getElementById("adminCalendarGrid");
+      acg.innerHTML = "";
+      for (let i = 0; i < FIRST_WEEKDAY; i++) acg.innerHTML += `<div></div>`;
+      for (let d = 1; d <= DAYS_IN_MONTH; d++) {
+        const dStr = `${MONTH_PREFIX}-${pad2(d)}`;
+        const cnt = state.agendamentos.filter(a => a.data === dStr).length;
+        const isSel = dStr === adminSelectedDate;
+        const btn = document.createElement("button");
+        btn.className = `cal-day rounded-xl p-2 flex flex-col justify-between text-left ${isSel ? 'selected' : ''} ${dStr === TODAY_STR ? 'today' : ''}`;
+        btn.onclick = () => { adminSelectedDate = dStr; renderAdminCalendar(); };
+        btn.innerHTML = `<span class="text-xs font-bold ${dStr === TODAY_STR ? 'text-neon-cyan' : 'text-white'}">${d}</span><span class="text-[10px] font-bold ${cnt > 0 ? 'text-neon-cyan' : 'text-slate-500'}">${cnt > 0 ? cnt + ' ag.' : '-'}</span>`;
+        acg.appendChild(btn);
+      }
+      const items = state.agendamentos.filter(a => a.data === adminSelectedDate);
+      const rev = items.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const exp = state.despesas.filter(d => d.data === adminSelectedDate).reduce((s, d) => s + Number(d.valor || 0), 0);
+      document.getElementById("agendaSumDay").textContent = formatDateBR(adminSelectedDate);
+      document.getElementById("agendaSumBookings").textContent = items.length;
+      document.getElementById("agendaSumFin").textContent = `${formatBRL(rev)} / ${formatBRL(exp)}`;
+      document.getElementById("agendaSumList").innerHTML = items.length ? items.map(a => `
+        <div class="rounded-lg bg-neon-bg border border-neon-border p-2 flex justify-between">
+          <div><strong class="text-white">${a.hora}</strong> • ${a.cliente}</div>
+          <span class="text-neon-cyan font-semibold">${formatBRL(a.valor)}</span>
+        </div>`).join("") : `<div class="text-slate-500">Nenhum agendamento neste dia.</div>`;
+    }
+
+    function cycleAdminStatus(id) {
+      const it = state.agendamentos.find(a => a.id === id);
+      if (!it) return;
+      const order = ["Confirmado", "Ocupado", "Lavando", "Pronto"];
+      it.status = order[(order.indexOf(it.status) + 1) % order.length];
+      if (it.status === "Pronto") {
+        const cli = state.clientes.find(c => c.id === it.clienteId);
+        if (cli) cli.ultima_lavagem = it.data;
+      }
+      saveAll();
+      renderAdminAll();
+    }
+
+    document.getElementById("expenseForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.despesas.push({
+        id: "d" + Date.now(),
+        data: document.getElementById("expDate").value,
+        descricao: document.getElementById("expDesc").value.trim(),
+        valor: Number(document.getElementById("expValue").value || 0)
+      });
+      saveAll();
+      e.target.reset();
+      document.getElementById("expDate").value = TODAY_STR;
+      renderAdminAll();
+      showToast("Despesa registrada!");
+    });
+
+    function updateVariationBadges() {
+      const ci = Number(localStorage.getItem(KEYS.compIdx) || 0) % RECEIPT_TEMPLATES.length;
+      const ri = Number(localStorage.getItem(KEYS.reatIdx) || 0) % REACTIVATION_TEMPLATES.length;
+      document.getElementById("lastCompVariationBadge").textContent = `Próxima: #${ci + 1}/${RECEIPT_TEMPLATES.length}`;
+      document.getElementById("lastReatVariationBadge").textContent = `Próxima: #${ri + 1}/${REACTIVATION_TEMPLATES.length}`;
+    }
+
+    function sendReceiptWA(id) {
+      const b = state.agendamentos.find(x => x.id === id);
+      if (!b) return;
+      const idx = Number(localStorage.getItem(KEYS.compIdx) || 0) % RECEIPT_TEMPLATES.length;
+      const msg = RECEIPT_TEMPLATES[idx](b);
+      localStorage.setItem(KEYS.compIdx, (idx + 1) % RECEIPT_TEMPLATES.length);
+      updateVariationBadges();
+      window.open(`https://wa.me/55${normalizePhone(b.telefone)}?text=${encodeURIComponent(msg)}`, "_blank");
+      showToast(`Comprovante #${idx + 1} aberto no WhatsApp!`);
+    }
+
+    function sendReactivationWA(id) {
+      const c = state.clientes.find(x => x.id === id);
+      if (!c) return;
+      const idx = Number(localStorage.getItem(KEYS.reatIdx) || 0) % REACTIVATION_TEMPLATES.length;
+      const msg = REACTIVATION_TEMPLATES[idx](c, daysSince(c.ultima_lavagem));
+      c.ultimo_disparo = TODAY_STR;
+      saveAll();
+      localStorage.setItem(KEYS.reatIdx, (idx + 1) % REACTIVATION_TEMPLATES.length);
+      renderAdminAll();
+      window.open(`https://wa.me/55${normalizePhone(c.telefone)}?text=${encodeURIComponent(msg)}`, "_blank");
+      showToast(`Reativação #${idx + 1} aberta no WhatsApp!`);
+    }
+
+// === NOVOS RECURSOS: segurança, edição, financeiro, feedbacks, funcionário ===
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    function renderFinMiniCal() {
+      const g = document.getElementById("finMiniCal");
+      g.innerHTML = "<div></div>".repeat(FIRST_WEEKDAY);
+      for (let d = 1; d <= DAYS_IN_MONTH; d++) {
+        const dStr = `${MONTH_PREFIX}-${pad2(d)}`;
+        const has = state.agendamentos.some(a => a.data === dStr) || state.despesas.some(x => x.data === dStr);
+        const b = document.createElement("button");
+        b.style.minHeight = "30px";
+        b.className = `cal-day rounded-lg text-[11px] font-bold ${dStr === finSelectedDate ? "selected text-neon-cyan" : has ? "text-white" : "text-slate-500"} ${dStr === TODAY_STR ? "today" : ""}`;
+        b.textContent = d;
+        b.onclick = () => { finSelectedDate = dStr; renderFinanceSummaryAndChart(); };
+        g.appendChild(b);
+      }
+    }
+
+    function openModal(title, fields, onSave) {
+      const cls = "w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white focus:border-neon-cyan focus:outline-none";
+      document.getElementById("editModalTitle").textContent = title;
+      document.getElementById("editModalFields").innerHTML = fields.map(f => `
+        <div><label class="text-xs font-semibold text-slate-300 block mb-1">${f.label}</label>
+        ${f.options
+          ? `<select id="em-${f.id}" class="${cls}">${f.options.map(o => `<option ${o === f.value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+          : `<input id="em-${f.id}" type="${f.type || "text"}" ${f.type === "number" ? 'step="0.01"' : ""} value="${esc(f.value)}" class="${cls}" />`}</div>`).join("");
+      window._modalSave = () => {
+        const vals = {};
+        fields.forEach(f => vals[f.id] = document.getElementById("em-" + f.id).value.trim());
+        if (onSave(vals) === false) return;
+        closeModal();
+      };
+      document.getElementById("editModal").classList.remove("hidden");
+    }
+    function closeModal() { document.getElementById("editModal").classList.add("hidden"); }
+
+    function openEditClient(id) {
+      const c = state.clientes.find(x => x.id === id);
+      if (!c) return;
+      openModal("Editar cliente", [
+        { id: "nome", label: "Nome", value: c.nome },
+        { id: "telefone", label: "Telefone (WhatsApp)", value: formatPhoneDisplay(c.telefone) },
+        { id: "veiculo", label: "Veículo", value: c.veiculo },
+        { id: "placa", label: "Placa", value: c.placa }
+      ], v => {
+        const phone = normalizePhone(v.telefone);
+        if (!v.nome || phone.length < 10) { showToast("Informe nome e telefone válido com DDD."); return false; }
+        if (state.clientes.some(x => x.id !== id && normalizePhone(x.telefone) === phone)) { showToast("Já existe outro cliente com esse telefone."); return false; }
+        c.nome = v.nome; c.telefone = phone; c.veiculo = v.veiculo || "Não informado"; c.placa = (v.placa || "-").toUpperCase();
+        state.agendamentos.forEach(a => { if (a.clienteId === id) { a.cliente = c.nome; a.telefone = c.telefone; a.veiculo = c.veiculo; } });
+        if (loggedClient && loggedClient.id === id) { loggedClient = c; localStorage.setItem(KEYS.logged, JSON.stringify(c)); }
+        saveAll(); renderAdminAll(); showToast("Cliente atualizado!");
+      });
+    }
+
+    function openEditBooking(id) {
+      const b = state.agendamentos.find(x => x.id === id);
+      if (!b) return;
+      openModal("Editar comprovante / atendimento", [
+        { id: "cliente", label: "Cliente", value: b.cliente },
+        { id: "servico", label: "Serviço", value: b.servico, options: services.map(s => s.nome).concat(services.some(s => s.nome === b.servico) ? [] : [b.servico]) },
+        { id: "data", label: "Data", type: "date", value: b.data },
+        { id: "hora", label: "Hora", value: b.hora, options: TIME_SLOTS },
+        { id: "valor", label: "Valor (R$)", type: "number", value: b.valor },
+        { id: "status", label: "Status", value: b.status, options: ["Confirmado", "Ocupado", "Lavando", "Pronto"] }
+      ], v => {
+        if (!v.cliente || !v.data) { showToast("Preencha cliente e data."); return false; }
+        if (state.agendamentos.some(x => x.id !== id && x.data === v.data && x.hora === v.hora)) { showToast("Esse horário já está ocupado."); return false; }
+        Object.assign(b, { cliente: v.cliente, servico: v.servico, data: v.data, hora: v.hora, valor: Number(v.valor || 0), status: v.status });
+        saveAll(); renderAdminAll(); showToast("Registro atualizado!");
+      });
+    }
+
+    // Feedbacks
+    function starsHtml(n) { return [1, 2, 3, 4, 5].map(i => `<span class="${i <= n ? "text-amber-400" : "text-slate-600"}">★</span>`).join(""); }
+    function renderStarPicker() {
+      const el = document.getElementById("starPicker");
+      if (el) el.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" aria-label="${n} estrelas" onclick="fbRating=${n}; renderStarPicker()" class="${n <= fbRating ? "text-amber-400" : "text-slate-600"} hover:text-amber-300">★</button>`).join("");
+    }
+    function compressImage(file, cb) {
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 800 / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          cb(c.toDataURL("image/jpeg", 0.7));
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(file);
+    }
+    function handleFeedbackPhoto(e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      compressImage(f, d => {
+        fbPhotoData = d;
+        const p = document.getElementById("fbPhotoPreview");
+        p.src = d; p.classList.remove("hidden");
+      });
+    }
+    document.getElementById("feedbackForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!loggedClient) return showToast("Entre com seu telefone para avaliar.");
+      if (!fbRating) return showToast("Escolha de 1 a 5 estrelas.");
+      state.feedbacks.push({ id: "f" + Date.now(), clienteId: loggedClient.id, nome: loggedClient.nome, nota: fbRating, texto: document.getElementById("fbText").value.trim(), foto: fbPhotoData, data: TODAY_STR });
+      try { saveAll(); } catch (err) { state.feedbacks[state.feedbacks.length - 1].foto = ""; saveAll(); showToast("Foto muito grande: avaliação salva sem a foto."); }
+      e.target.reset(); fbRating = 0; fbPhotoData = "";
+      document.getElementById("fbPhotoPreview").classList.add("hidden");
+      renderStarPicker(); renderFeedbacks();
+      showToast("Obrigado pela sua avaliação!");
+    });
+    function deleteFeedback(id) {
+      state.feedbacks = state.feedbacks.filter(f => f.id !== id);
+      supaDeleteOne("feedbacks", id).catch(e => console.error("Erro ao excluir feedback:", e));
+      renderFeedbacks(); showToast("Avaliação removida.");
+    }
+    function renderFeedbacks() {
+      const list = [...(state.feedbacks || [])].sort((a, b) => (b.data + b.id).localeCompare(a.data + a.id));
+      const avg = list.length ? (list.reduce((s, f) => s + Number(f.nota || 0), 0) / list.length) : 0;
+      const sum = document.getElementById("fbSummary");
+      if (sum) sum.innerHTML = list.length ? `<span class="text-amber-400 text-lg">★</span> <strong class="text-white">${avg.toFixed(1)}</strong> • ${list.length} avaliação(ões)` : "Seja o primeiro a avaliar!";
+      const item = (f, admin) => `
+        <div class="rounded-xl bg-neon-bg border border-neon-border p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2"><strong class="text-white text-sm">${esc(f.nome)}</strong><span class="text-[11px] text-slate-500">${formatDateBR(f.data)}</span></div>
+          <div class="text-base leading-none">${starsHtml(f.nota)}</div>
+          <p class="text-xs text-slate-300">${esc(f.texto)}</p>
+          ${f.foto ? `<img src="${f.foto}" alt="Foto da avaliação" class="w-full max-h-64 object-cover rounded-lg border border-neon-border" />` : ""}
+          ${admin ? `<button onclick="deleteFeedback('${f.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40">Excluir</button>` : ""}
+        </div>`;
+      const wall = document.getElementById("feedbackWall");
+      if (wall) wall.innerHTML = list.map(f => item(f, false)).join("");
+      const adm = document.getElementById("adminFeedbackList");
+      if (adm) adm.innerHTML = list.length ? list.map(f => item(f, true)).join("") : `<div class="text-xs text-slate-500">Nenhuma avaliação ainda.</div>`;
+    }
+
+    // Área da equipe (login com Supabase Auth)
+    const SESSION_KEY = `${CONFIG.tenantId}_auth`;
+    let session = null;
+    let pendingMode = "staff";
+    try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
+
+    function setSession(v) {
+      session = v;
+      if (v) sessionStorage.setItem(SESSION_KEY, JSON.stringify(v));
+      else sessionStorage.removeItem(SESSION_KEY);
+    }
+    async function authToken(grant, body) {
+      const res = await fetch(`${CONFIG.supabaseUrl}/auth/v1/token?grant_type=${grant}`, {
+        method: "POST",
+        headers: { apikey: CONFIG.supabaseAnonKey, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw Object.assign(new Error(data.msg || data.error_description || "Falha no login"), { status: res.status });
+      return data;
+    }
+    const sessionFrom = (d, perfil) => ({ access: d.access_token, refresh: d.refresh_token, exp: Date.now() + d.expires_in * 1000, uid: d.user.id, email: d.user.email, ...perfil });
+
+    let refreshing = null;
+    async function getToken() {
+      if (!session) return CONFIG.supabaseAnonKey;
+      if (Date.now() > session.exp - 60000) {
+        refreshing = refreshing || authToken("refresh_token", { refresh_token: session.refresh })
+          .then(d => setSession(sessionFrom(d, { role: session.role, nome: session.nome })))
+          .catch(e => {
+            if (e.status === 400 || e.status === 401) { setSession(null); showToast("Sua sessão expirou. Entre novamente."); switchAppMode("client"); }
+            throw e;
+          })
+          .finally(() => { refreshing = null; });
+        await refreshing;
+      }
+      return session.access;
+    }
+
+    document.getElementById("staffLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector("button");
+      const pass = document.getElementById("staffPassword");
+      btn.disabled = true;
+      try {
+        const d = await authToken("password", { email: document.getElementById("staffEmail").value.trim(), password: pass.value });
+        const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/staff_users?user_id=eq.${d.user.id}&select=tenant_id,nome,role`, {
+          headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${d.access_token}` }
+        });
+        if (!res.ok) throw new Error("Não foi possível ler o seu cadastro de equipe.");
+        const perfil = (await res.json()).find(p => p.tenant_id === CONFIG.tenantId);
+        if (!perfil) throw new Error("Esta conta não tem acesso a este lava jato.");
+        setSession(sessionFrom(d, { role: perfil.role, nome: perfil.nome }));
+        pass.value = "";
+        await loadAll();
+        const destino = pendingMode === "admin" && session.role === "dono" ? "admin" : "staff";
+        switchAppMode(destino);
+      } catch (err) {
+        showToast(err.status === 400 ? "E-mail ou senha incorretos." : err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    async function staffLogout() {
+      const atual = session;
+      setSession(null);
+      state = { clientes: [], agendamentos: [], despesas: [], estoque: [], feedbacks: [] };
+      switchAppMode("client");
+      if (atual) {
+        fetch(`${CONFIG.supabaseUrl}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${atual.access}` } }).catch(() => {});
+      }
+      await loadAll();
+      updateClientViewState();
+    }
+
+    function baixarCSV(nome, linhas) {
+      const celula = (v) => {
+        let t = String(v ?? "");
+        if (/^[=+\-@]/.test(t)) t = "'" + t;
+        return `"${t.replace(/"/g, '""')}"`;
+      };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\ufeff" + linhas.map(l => l.map(celula).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+      a.download = `${CONFIG.tenantId}-${nome}-${TODAY_STR}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+    function exportClientes() {
+      baixarCSV("clientes", [["Nome", "Telefone", "Veículo", "Placa", "Cadastro", "Última lavagem"],
+        ...state.clientes.map(c => [c.nome, c.telefone, c.veiculo, c.placa, c.data_cadastro, c.ultima_lavagem])]);
+    }
+    function exportFinanceiro() {
+      baixarCSV("financeiro", [["Data", "Tipo", "Descrição", "Valor"],
+        ...state.agendamentos.map(a => [a.data, "Agendamento", `${a.servico} - ${a.cliente} (${a.status})`, String(a.valor).replace(".", ",")]),
+        ...state.despesas.map(d => [d.data, "Despesa", d.descricao, String(d.valor).replace(".", ",")])]);
+    }
+
+    function renderStaff() {
+      const ok = !!session;
+      document.getElementById("staffLoginBox").classList.toggle("hidden", ok);
+      document.getElementById("staffPanel").classList.toggle("hidden", !ok);
+      if (!ok) return;
+      document.getElementById("staffDateInput").value = staffDate;
+      const cls = st => st === "Pronto" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : st === "Lavando" ? "bg-neon-cyan/20 text-neon-cyan border-neon-cyan/50" : st === "Confirmado" ? "bg-blue-500/20 text-blue-300 border-blue-500/40" : "bg-rose-500/20 text-rose-300 border-rose-500/40";
+      const items = state.agendamentos.filter(a => a.data === staffDate).sort((a, b) => a.hora.localeCompare(b.hora));
+      document.getElementById("staffQueueBody").innerHTML = items.length ? items.map(a => `
+        <tr>
+          <td class="py-2.5 px-2 font-bold text-neon-cyan">${a.hora}</td>
+          <td class="py-2.5 px-2"><div class="font-semibold text-white">${esc(a.cliente)}</div><div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
+          <td class="py-2.5 px-2 text-slate-300">${a.servico}</td>
+          <td class="py-2.5 px-2"><button onclick="cycleAdminStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${cls(a.status)}">${a.status}</button></td>
+        </tr>`).join("") : `<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum atendimento neste dia.</td></tr>`;
+      document.getElementById("staffStockList").innerHTML = state.estoque.map(i => `
+        <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex items-center justify-between gap-3">
+          <div class="min-w-0"><div class="text-sm font-semibold text-white truncate">${esc(i.produto)}</div><div class="text-[11px] text-slate-400">Nível: ${Number(i.nivel || 0)}%</div></div>
+          <div class="flex items-center gap-2">
+            <button onclick="adjustStockQty('${i.id}', -1)" class="w-8 h-8 rounded-lg bg-neon-card border border-neon-border text-white font-bold">-</button>
+            <span class="text-sm font-bold text-neon-cyan min-w-[56px] text-center">${i.qtd ?? 0} ${esc(i.unidade || "un")}</span>
+            <button onclick="adjustStockQty('${i.id}', 1)" class="w-8 h-8 rounded-lg bg-neon-card border border-neon-border text-white font-bold">+</button>
+          </div>
+        </div>`).join("");
+    }
+
+    // Aplica o CONFIG deste tenant na página (nome, título, cores).
+    // É a função que, no futuro, vai poder vir de um backend em vez
+    // de vir fixa no topo do arquivo.
+    function applyTenantConfig() {
+      document.title = CONFIG.pageTitle;
+      const nameEl = document.getElementById("bizName");
+      const subEl = document.getElementById("bizSubtitle");
+      if (nameEl) nameEl.textContent = CONFIG.businessName;
+      if (subEl) subEl.textContent = CONFIG.businessSubtitle;
+
+      const root = document.documentElement.style;
+      root.setProperty("--neon-cyan", CONFIG.colors.cyan);
+      root.setProperty("--neon-blue", CONFIG.colors.blue);
+      root.setProperty("--bg-deep", CONFIG.colors.bg);
+      root.setProperty("--bg-card", CONFIG.colors.card);
+      root.setProperty("--border-color", CONFIG.colors.border);
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      applyTenantConfig();
+      const datas = { hoje: formatDateBR(TODAY_STR), mes: `${MONTH_NAME} ${YEAR}`, mesBarra: `${MONTH_NAME}/${YEAR}`, mesCurto: `${MONTH_SHORT}/${YEAR}`, ano: YEAR };
+      document.querySelectorAll("[data-dt]").forEach(el => { el.textContent = datas[el.dataset.dt]; });
+      document.getElementById("expDate").value = TODAY_STR;
+      checkTenantStatus();
+      await loadAll();
+      try {
+        const saved = localStorage.getItem(KEYS.logged);
+        if (saved) loggedClient = JSON.parse(saved);
+      } catch (e) {}
+      updateClientViewState();
+    });
+  </script>
+</body>
+</html>
