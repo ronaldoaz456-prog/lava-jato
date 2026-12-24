@@ -12,6 +12,8 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,7 +21,7 @@
 
   <script>
     // =========================================================
-    // CONFIG — Identidade e cores do tenant
+    // CONFIG — Identidade, cores e Supabase
     // =========================================================
     const CONFIG = {
       tenantId: "autoshine",
@@ -27,6 +29,11 @@
       businessSubtitle: "LAVA JATO",
       pageTitle: "Auto Shine • Lava Jato",
       supportWhatsApp: "5567999998888",
+      supabase: {
+        url: "https://SEU-PROJETO.supabase.co",
+        anonKey: "SUA-ANON-KEY-AQUI",
+        profilesTable: "profiles"
+      },
       colors: {
         cyan: "#00d4ff",
         blue: "#00aaff",
@@ -52,20 +59,17 @@
       `.trim();
       const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
 
-      // Apple Touch Icon (iOS)
       const appleLink = document.createElement("link");
       appleLink.rel = "apple-touch-icon";
       appleLink.href = iconUrl;
       document.head.appendChild(appleLink);
 
-      // Favicon
       const favLink = document.createElement("link");
       favLink.rel = "icon";
       favLink.type = "image/svg+xml";
       favLink.href = iconUrl;
       document.head.appendChild(favLink);
 
-      // Manifest dinâmico
       const manifest = {
         name: "Auto Shine • Lava Jato",
         short_name: "Auto Shine",
@@ -171,10 +175,7 @@
       box-shadow: 0 0 20px rgba(0, 212, 255, 0.28), inset 0 0 0 1px rgba(0, 212, 255, 0.45);
     }
 
-    .plan-card {
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
+    .plan-card { cursor: pointer; transition: all 0.2s ease; }
     .plan-card.selected {
       border-color: var(--neon-cyan) !important;
       box-shadow: 0 0 24px rgba(0, 212, 255, 0.32), inset 0 0 0 1px rgba(0, 212, 255, 0.5);
@@ -230,7 +231,6 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <!-- BOTÃO INSTALAR APP (PWA) -->
       <button id="installAppHeaderBtn" onclick="triggerInstallApp()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-neon-cyan/50 bg-neon-cyan/15 text-neon-cyan hover:bg-neon-cyan/25 transition-all" title="Instalar no celular">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
@@ -251,11 +251,11 @@
   </header>
 
   <!-- =========================================================
-       ÁREA 1: PORTAL DO CLIENTE
+       ÁREA 1: PORTAL DO CLIENTE (INICIA SEM USUÁRIO)
        ========================================================= -->
   <div id="clientView" class="flex-1 flex flex-col">
-    <!-- 1A) LOGIN / CADASTRO POR TELEFONE -->
-    <main id="clientAuthScreen" class="hidden flex-1 flex items-center justify-center p-4 sm:p-8 fade-in">
+    <!-- 1A) LOGIN / CADASTRO SUPABASE -->
+    <main id="clientAuthScreen" class="flex-1 flex items-center justify-center p-4 sm:p-8 fade-in">
       <div class="w-full max-w-md neon-card rounded-3xl p-6 sm:p-8 space-y-6">
         <div class="text-center space-y-2">
           <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-neon-cyan/15 border border-neon-cyan/50 shadow-[0_0_24px_rgba(0,212,255,0.28)] mb-1">
@@ -264,47 +264,81 @@
             </svg>
           </div>
           <h2 class="text-2xl font-extrabold text-white">Bem-vindo ao Auto Shine</h2>
-          <p class="text-sm text-slate-400">Informe seu telefone para entrar ou fazer seu cadastro.</p>
+          <p class="text-sm text-slate-400">Crie seu login no Supabase ou entre com suas credenciais.</p>
         </div>
 
-        <form id="clientLoginForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neon-bg border border-neon-border">
+          <button type="button" id="clientTabSignup" onclick="switchClientAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]">Criar Login</button>
+          <button type="button" id="clientTabLogin" onclick="switchClientAuthTab('login')" class="py-2 rounded-lg text-xs font-bold text-slate-300">Já tenho login</button>
+        </div>
+
+        <!-- CRIAR CONTA CLIENTE -->
+        <form id="clientSignupForm" class="space-y-3.5">
           <div>
-            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Nome completo</label>
-            <input type="text" id="authName" placeholder="Ex: João Pedro" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Nome completo</label>
+            <input type="text" id="signupName" placeholder="Ex: João Pedro" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Telefone (WhatsApp)</label>
-            <input type="tel" id="authPhone" placeholder="(67) 99999-8888" required maxlength="15" class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <label class="text-xs font-semibold text-slate-300 block mb-1">E-mail</label>
+            <input type="email" id="signupEmail" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
+            <input type="password" id="signupPass" placeholder="Mínimo 6 caracteres" minlength="6" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Telefone (WhatsApp)</label>
+            <input type="tel" id="signupPhone" placeholder="(67) 99999-8888" required maxlength="15" class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="text-xs font-semibold text-slate-300 block mb-1.5">Veículo <span class="text-slate-500 font-normal">(opcional)</span></label>
-              <input type="text" id="authVehicle" placeholder="Ex: Civic Prata" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Veículo <span class="text-slate-500 font-normal">(opcional)</span></label>
+              <input type="text" id="signupVehicle" placeholder="Ex: Civic Prata" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
             </div>
             <div>
-              <label class="text-xs font-semibold text-slate-300 block mb-1.5">Placa <span class="text-slate-500 font-normal">(opcional)</span></label>
-              <input type="text" id="authPlate" placeholder="ABC1D23" maxlength="8" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase focus:border-neon-cyan focus:outline-none" />
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Placa <span class="text-slate-500 font-normal">(opcional)</span></label>
+              <input type="text" id="signupPlate" placeholder="ABC1D23" maxlength="8" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase focus:border-neon-cyan focus:outline-none" />
             </div>
           </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" id="signupSavePass" class="accent-[#00d4ff]" />
+            <span>Gravar senha neste dispositivo no primeiro acesso</span>
+          </label>
           <label class="flex items-start gap-2 text-[11px] text-slate-400">
-            <input type="checkbox" id="authConsent" required checked class="mt-0.5" />
+            <input type="checkbox" id="signupConsent" required checked class="mt-0.5" />
             <span>Autorizo o uso dos meus dados para agendamentos e contato via WhatsApp.</span>
           </label>
           <button type="submit" class="w-full neon-btn py-3.5 rounded-xl text-sm tracking-wide">
-            Entrar / Cadastrar e Agendar
+            Criar Login e Entrar
           </button>
         </form>
 
-        <div class="pt-4 border-t border-neon-border text-center">
-          <button type="button" onclick="fillDemoClient()" class="text-xs font-semibold text-neon-cyan hover:underline">
-            Usar conta demo: João Pedro (67) 99123-4567
+        <!-- ENTRAR CLIENTE -->
+        <form id="clientLoginForm" class="hidden space-y-4">
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">E-mail</label>
+            <input type="email" id="clientLoginEmail" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Senha</label>
+            <input type="password" id="clientLoginPass" placeholder="••••••••" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="clientSavePass" class="accent-[#00d4ff]" />
+              <span>Gravar senha</span>
+            </label>
+            <button type="button" onclick="clearSavedCreds('client')" class="text-slate-400 hover:text-neon-cyan">Esquecer senha</button>
+          </div>
+          <button type="submit" class="w-full neon-btn py-3.5 rounded-xl text-sm tracking-wide">
+            Entrar para Agendar
           </button>
-        </div>
+        </form>
       </div>
     </main>
 
     <!-- 1B) PORTAL DO CLIENTE LOGADO -->
-    <main id="clientPortalScreen" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 pb-24 fade-in">
+    <main id="clientPortalScreen" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8 pb-24 fade-in">
       <div class="neon-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-extrabold text-white">Olá, <span id="portalWelcomeName" class="text-neon-cyan neon-text">Cliente</span>!</h2>
@@ -321,7 +355,7 @@
               Serviço: <strong id="selectedServiceSummary" class="text-neon-cyan">Lavagem Completa (R$ 80,00)</strong>
             </span>
             <button onclick="logoutClient()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20">
-              Trocar conta
+              Sair
             </button>
           </div>
         </div>
@@ -388,7 +422,7 @@
       <!-- MEUS AGENDAMENTOS -->
       <section class="neon-card rounded-2xl p-5 space-y-3">
         <h3 class="text-base font-bold text-white">Meus Agendamentos</h3>
-        <p class="text-sm text-slate-300">Seu código de indicação: <b id="meuCodigo" class="text-neon-cyan">AUTO-JP88</b>. Um amigo ganha <span id="pctAmigo">10</span>% no primeiro serviço, e você ganha <span id="pctIndicador">15</span>% depois que ele pagar.</p>
+        <p class="text-sm text-slate-300">Seu código de indicação: <b id="meuCodigo" class="text-neon-cyan">AUTO-VIP</b>. Um amigo ganha <span id="pctAmigo">10</span>% no primeiro serviço, e você ganha <span id="pctIndicador">15</span>% depois que ele pagar.</p>
         <div id="clientMyBookingsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm"></div>
       </section>
 
@@ -435,7 +469,7 @@
   </div>
 
   <!-- =========================================================
-       LOGIN UNIFICADO (ACESSO RESTRITO: FUNCIONÁRIO / GESTOR / SAAS)
+       LOGIN / CADASTRO UNIFICADO (ACESSO RESTRITO)
        ========================================================= -->
   <div id="loginView" class="hidden flex-1 flex items-center justify-center p-4 sm:p-8 fade-in">
     <div class="w-full max-w-md neon-card rounded-3xl p-6 sm:p-8 space-y-5">
@@ -446,7 +480,12 @@
           </svg>
         </div>
         <h2 class="text-xl font-extrabold text-white">Acesso Restrito</h2>
-        <p class="text-xs text-slate-400">Login unificado para Funcionário, Gestor e Administração.</p>
+        <p class="text-xs text-slate-400">Autenticação via Supabase para Funcionário, Gestor e Administração.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neon-bg border border-neon-border">
+        <button type="button" id="staffTabLogin" onclick="switchStaffAuthTab('login')" class="py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]">Entrar</button>
+        <button type="button" id="staffTabSignup" onclick="switchStaffAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold text-slate-300">Criar Login</button>
       </div>
 
       <form id="unifiedLoginForm" class="space-y-3.5">
@@ -456,23 +495,45 @@
         </div>
         <div>
           <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
-          <input id="loginPass" type="password" required placeholder="••••" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          <input id="loginPass" type="password" required placeholder="••••••" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <input type="checkbox" id="staffSavePass" class="accent-[#00d4ff]" />
+            <span>Gravar senha</span>
+          </label>
+          <button type="button" onclick="clearSavedCreds('staff')" class="text-slate-400 hover:text-neon-cyan">Esquecer senha</button>
         </div>
         <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Entrar</button>
       </form>
 
-      <div class="pt-4 border-t border-neon-border/80 space-y-1.5 text-[11px] text-slate-400">
-        <div class="font-semibold text-slate-300 mb-1">Credenciais demo (clique para preencher):</div>
-        <button type="button" onclick="fillLogin('dono@autoshine.com')" class="block w-full text-left px-2.5 py-1.5 rounded-lg bg-neon-bg border border-neon-border hover:border-neon-cyan/60 text-slate-300">
-          <strong class="text-neon-cyan">Gestor / Dono:</strong> dono@autoshine.com / 1234
-        </button>
-        <button type="button" onclick="fillLogin('funcionario@autoshine.com')" class="block w-full text-left px-2.5 py-1.5 rounded-lg bg-neon-bg border border-neon-border hover:border-neon-cyan/60 text-slate-300">
-          <strong class="text-emerald-400">Funcionário:</strong> funcionario@autoshine.com / 1234
-        </button>
-        <button type="button" onclick="fillLogin('saas@vitrina.com')" class="block w-full text-left px-2.5 py-1.5 rounded-lg bg-neon-bg border border-neon-border hover:border-neon-cyan/60 text-slate-300">
-          <strong class="text-amber-300">Admin SaaS:</strong> saas@vitrina.com / 1234
-        </button>
-      </div>
+      <form id="unifiedSignupForm" class="hidden space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Nome completo</label>
+          <input id="staffSignupName" type="text" required placeholder="Seu nome" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">E-mail</label>
+          <input id="staffSignupEmail" type="email" required placeholder="seu@email.com" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
+          <input id="staffSignupPass" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Perfil</label>
+          <select id="staffSignupRole" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none">
+            <option value="funcionario">Funcionário</option>
+            <option value="dono">Gestor / Dono</option>
+            <option value="saas_owner">Admin SaaS</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="staffSignupSavePass" class="accent-[#00d4ff]" />
+          <span>Gravar senha neste dispositivo no primeiro acesso</span>
+        </label>
+        <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Criar Login Restrito</button>
+      </form>
     </div>
   </div>
 
@@ -671,1962 +732,4 @@
                   <th class="py-2.5 px-2">Nome</th>
                   <th class="py-2.5 px-2">Celular</th>
                   <th class="py-2.5 px-2">Veículo</th>
-                  <th class="py-2.5 px-2">Saldo Pacote</th>
-                  <th class="py-2.5 px-2">Cadastro</th>
-                </tr>
-              </thead>
-              <tbody id="adminClientsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 4: SERVIÇOS & CARDS -->
-      <section id="tab-servicos" class="tab-section hidden space-y-5 fade-in">
-        <div class="neon-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="text-base font-bold text-white">Editor de Serviços &amp; Cards (Fotos e Vídeos)</h3>
-            <p class="text-xs text-slate-400">Edite título, descrição, preço, duração e adicione fotos ou vídeos (URL ou upload do dispositivo).</p>
-          </div>
-          <button onclick="openAddServiceModal()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Serviço</button>
-        </div>
-        <div id="adminServicesEditorGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
-      </section>
-
-      <!-- TAB 5: COMPROVANTES & REATIVAÇÕES -->
-      <section id="tab-comprovantes" class="tab-section hidden space-y-5 fade-in">
-        <div class="flex flex-wrap gap-2">
-          <button id="subTabBtnComp" onclick="switchSubTab('comp')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50">1. Comprovantes (Pós-Serviço)</button>
-          <button id="subTabBtnReat" onclick="switchSubTab('reat')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border">2. Reativações (Inativos)</button>
-        </div>
-        <div id="subTabComp" class="neon-card rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Comprovantes (WhatsApp wa.me)</h3>
-            <span id="lastCompVariationBadge" class="text-xs px-2.5 py-1 rounded-full bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/30">Próxima: #1/5</span>
-          </div>
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[540px]"><thead><tr class="text-[11px] uppercase text-slate-400 border-b border-neon-border"><th class="py-2 px-2">Cliente</th><th class="py-2 px-2">Serviço</th><th class="py-2 px-2">Data/Hora</th><th class="py-2 px-2">Valor</th><th class="py-2 px-2 text-right">Ação</th></tr></thead><tbody id="receiptsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody></table></div>
-        </div>
-        <div id="subTabReat" class="hidden neon-card rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Reativações (WhatsApp wa.me)</h3>
-            <span id="lastReatVariationBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Próxima: #1/5</span>
-          </div>
-          <div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[540px]"><thead><tr class="text-[11px] uppercase text-slate-400 border-b border-neon-border"><th class="py-2 px-2">Cliente</th><th class="py-2 px-2">Veículo</th><th class="py-2 px-2">Último disparo</th><th class="py-2 px-2 text-right">Ação</th></tr></thead><tbody id="reactivationsTableBody" class="divide-y divide-neon-border/60 text-sm"></tbody></table></div>
-        </div>
-      </section>
-
-      <!-- TAB 6: ESTOQUE -->
-      <section id="tab-estoque" class="tab-section hidden space-y-5 fade-in">
-        <div class="neon-card rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 class="text-base font-bold text-white">Controle de Estoque Editável</h3>
-              <p class="text-xs text-slate-400">Edite quantidades, nível mínimo, dê entrada/saída manual ou cadastre novos produtos.</p>
-            </div>
-            <button onclick="openAddStockModal()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Produto</button>
-          </div>
-          <div id="adminStockList" class="space-y-3"></div>
-        </div>
-      </section>
-
-      <!-- TAB 7: FINANCEIRO & CAIXA -->
-      <section id="tab-financeiro" class="tab-section hidden space-y-5 fade-in">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-4 neon-card rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Dia — <span id="finCalTitle"></span></div>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="shiftMonth('fin', -1)" class="w-6 h-6 rounded bg-neon-bg border border-neon-border text-neon-cyan text-xs font-bold">&lt;</button>
-                <input type="month" id="finMonthPicker" onchange="setMonthFromInput('fin', this.value)" class="rounded bg-neon-bg border border-neon-border px-1.5 py-0.5 text-[10px] text-white" />
-                <button type="button" onclick="shiftMonth('fin', 1)" class="w-6 h-6 rounded bg-neon-bg border border-neon-border text-neon-cyan text-xs font-bold">&gt;</button>
-                <button type="button" onclick="goToday('fin')" class="px-1.5 h-6 rounded bg-neon-cyan/15 border border-neon-cyan/40 text-neon-cyan text-[10px] font-bold">Hoje</button>
-              </div>
-            </div>
-            <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-semibold text-slate-400 uppercase"><div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div></div>
-            <div id="finMiniCal" class="grid grid-cols-7 gap-1"></div>
-          </div>
-
-          <div class="lg:col-span-8 neon-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-base font-bold text-white">Fluxo de Caixa &amp; Fechamento (<span id="cashCloseDateLabel" class="text-neon-cyan"></span>)</h3>
-                <p class="text-xs text-slate-400">Edite entradas e despesas abaixo enquanto o caixa estiver aberto. Após fechar, o dia é bloqueado.</p>
-              </div>
-              <span id="cashCloseBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">Caixa Aberto</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="text-slate-400">Pix</div><div id="cashPix" class="text-base font-bold text-neon-cyan mt-1">R$ 0,00</div></div>
-              <div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="text-slate-400">Dinheiro</div><div id="cashDin" class="text-base font-bold text-emerald-400 mt-1">R$ 0,00</div></div>
-              <div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="text-slate-400">Cartão</div><div id="cashCard" class="text-base font-bold text-white mt-1">R$ 0,00</div></div>
-              <div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="text-slate-400">Líquido</div><div id="cashNet" class="text-base font-extrabold text-neon-cyan mt-1">R$ 0,00</div></div>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neon-border">
-              <span id="cashClosedInfo" class="text-[11px] text-slate-400"></span>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="copyCashSummary()" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-neon-cyan/40 text-neon-cyan bg-neon-cyan/10 hover:bg-neon-cyan/20">Copiar Resumo</button>
-                <button id="btnCloseCash" onclick="closeCashDay()" class="neon-btn px-4 py-2 rounded-xl text-xs">Fechar Caixa do Dia</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="neon-card rounded-2xl p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-white">Entradas / Recebimentos do Dia</h3>
-              <button id="btnAddIncome" onclick="openAddManualIncomeModal()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">+ Entrada</button>
-            </div>
-            <div id="finDayEntriesList" class="space-y-2 text-xs"></div>
-          </div>
-
-          <div class="neon-card rounded-2xl p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-white">Despesas / Saídas do Dia</h3>
-              <button id="btnAddExpense" onclick="openAddExpenseModal()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40">+ Despesa</button>
-            </div>
-            <div id="finDayExpensesList" class="space-y-2 text-xs"></div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="neon-card rounded-2xl p-4 space-y-2">
-            <div id="finDayLabel" class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Dia</div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finDayIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finDayOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
-            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo</span><span id="finDayNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
-          </div>
-          <div class="neon-card rounded-2xl p-4 space-y-2">
-            <div id="finMonthLabel" class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Mês</div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finMonthIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finMonthOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
-            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo</span><span id="finMonthNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
-          </div>
-          <div class="neon-card rounded-2xl p-4 space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Resumo do Ano</div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Ganhos</span><span id="finYearIn" class="font-bold text-neon-cyan">R$ 0,00</span></div>
-            <div class="flex justify-between text-xs"><span class="text-slate-400">Gastos</span><span id="finYearOut" class="font-bold text-[#ff4d6d]">R$ 0,00</span></div>
-            <div class="pt-2 border-t border-neon-border flex justify-between text-sm"><span class="text-slate-200 font-semibold">Saldo</span><span id="finYearNet" class="font-extrabold text-neon-cyan">R$ 0,00</span></div>
-          </div>
-        </div>
-
-        <div class="neon-card rounded-2xl p-5 space-y-4">
-          <h3 class="text-base font-bold text-white">Gráfico de Crescimento (Saldo Líquido Anual)</h3>
-          <div id="growthBarChart" class="w-full h-48 flex items-end justify-between gap-2 pt-6 pb-2 px-2 bg-neon-bg border border-neon-border rounded-xl overflow-x-auto"></div>
-        </div>
-      </section>
-
-      <!-- TAB 8: COMISSÕES & EQUIPE -->
-      <section id="tab-comissoes" class="tab-section hidden space-y-5 fade-in">
-        <div class="neon-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="text-base font-bold text-white">Comissões &amp; Histórico da Equipe</h3>
-            <p class="text-xs text-slate-400">Exibição vertical (um abaixo do outro) para visualizar facilmente o histórico de vales, pagamentos e ajustes.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="comissaoPeriodoFilter" onchange="renderComissoes()" class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white focus:border-neon-cyan focus:outline-none">
-              <option value="todos">Todo o período</option>
-              <option value="mes">Este mês</option>
-              <option value="hoje">Hoje</option>
-            </select>
-            <button onclick="openAddStaffModal()" class="neon-btn px-4 py-2 rounded-xl text-xs whitespace-nowrap">+ Novo Funcionário</button>
-          </div>
-        </div>
-        <div id="comissoesLista" class="flex flex-col gap-4"></div>
-      </section>
-
-      <!-- TAB 9: AGENTES DE IA & INTEGRAÇÕES -->
-      <section id="tab-ia" class="tab-section hidden space-y-5 fade-in">
-        <div class="neon-card rounded-2xl p-5 space-y-4 border border-neon-cyan/35">
-          <div>
-            <h3 class="text-base font-extrabold text-white">Conectar Inteligência Artificial</h3>
-            <p class="text-xs text-slate-400">Escolha o provedor (OpenAI, Gemini, Claude ou Webhook n8n/Make) para gerar mensagens automáticas personalizadas.</p>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label class="text-[11px] font-semibold text-slate-400 block mb-1">Provedor</label>
-              <select id="aiProvider" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none">
-                <option value="openai">OpenAI (GPT)</option>
-                <option value="gemini">Google Gemini</option>
-                <option value="claude">Anthropic Claude</option>
-                <option value="webhook">Webhook (n8n / Make)</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-[11px] font-semibold text-slate-400 block mb-1">API Key ou URL Webhook</label>
-              <input id="aiApiKey" type="password" placeholder="sk-... ou https://..." class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-            </div>
-            <div>
-              <label class="text-[11px] font-semibold text-slate-400 block mb-1">Criatividade (0.0 a 1.0)</label>
-              <input id="aiTemp" type="number" min="0" max="1" step="0.1" value="0.7" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
-            <button onclick="saveAiIntegration()" class="neon-btn px-4 py-2.5 rounded-xl text-xs">Salvar Conexão IA</button>
-            <span id="aiStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">Pronto para simular</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <form onsubmit="createAiAgent(event)" class="neon-card rounded-2xl p-5 space-y-3">
-            <h3 class="text-sm font-bold text-white">Novo Agente de Mensagens</h3>
-            <input id="agentName" required placeholder="Nome do agente (ex: Pós-Lavagem VIP)" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-            <select id="agentTrigger" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white focus:border-neon-cyan focus:outline-none">
-              <option value="pos-servico">Ao concluir serviço</option>
-              <option value="lembrete">Lembrete antes do horário</option>
-              <option value="reativacao">Cliente inativo (15+ dias)</option>
-            </select>
-            <textarea id="agentPrompt" rows="3" required placeholder="Instrução / modelo. Use {cliente}, {veiculo}, {servico} e {valor}" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white focus:border-neon-cyan focus:outline-none"></textarea>
-            <button type="submit" class="w-full neon-btn py-2.5 rounded-xl text-xs">+ Criar Agente</button>
-          </form>
-
-          <div class="neon-card rounded-2xl p-5 space-y-3">
-            <h3 class="text-sm font-bold text-white">Simulador de Variações Automáticas</h3>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="simCliente" value="João Pedro" class="rounded-lg bg-neon-bg border border-neon-border px-2.5 py-1.5 text-xs text-white" />
-              <input id="simVeiculo" value="Civic Prata" class="rounded-lg bg-neon-bg border border-neon-border px-2.5 py-1.5 text-xs text-white" />
-              <input id="simServico" value="Lavagem Completa" class="rounded-lg bg-neon-bg border border-neon-border px-2.5 py-1.5 text-xs text-white" />
-              <input id="simValor" value="R$ 80,00" class="rounded-lg bg-neon-bg border border-neon-border px-2.5 py-1.5 text-xs text-white" />
-            </div>
-            <button type="button" onclick="simulateAiMessage()" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10 hover:bg-neon-cyan/20">Gerar Nova Variação</button>
-            <div id="aiSimOutput" class="rounded-xl bg-neon-bg border border-neon-border p-3 text-xs text-slate-200 min-h-[76px]">Clique em "Gerar Nova Variação" para testar um agente ativo.</div>
-          </div>
-        </div>
-
-        <div id="aiAgentsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
-
-      <!-- TAB 10: DONO DO SAAS / CONFIGURAÇÕES -->
-      <section id="tab-config" class="tab-section hidden space-y-5 fade-in">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="md:col-span-2 neon-card rounded-2xl p-5 space-y-3 border border-neon-cyan/40">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-base font-extrabold text-white flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40 uppercase">Admin SaaS</span>
-                Comissão / Repasse Padrão
-              </h3>
-            </div>
-            <div class="flex flex-wrap items-end gap-3">
-              <div>
-                <label class="text-xs text-slate-400 block mb-1">Porcentagem SaaS (%)</label>
-                <input id="saasPctInput" type="number" min="0" max="100" step="0.5" value="12" class="w-28 rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white font-bold focus:border-neon-cyan focus:outline-none" />
-              </div>
-              <button onclick="saveSaasPct()" class="neon-btn px-4 py-2.5 rounded-xl text-xs">Salvar % SaaS</button>
-              <span class="text-xs text-slate-400">Valor atual: <strong id="saasPctLabel" class="text-neon-cyan">12%</strong></span>
-            </div>
-          </div>
-
-          <div class="neon-card rounded-2xl p-5 flex flex-col justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Receita Recorrente (MRR)</span>
-            <div id="saasMrrValue" class="text-3xl font-extrabold text-neon-cyan neon-text mt-2">R$ 0,00</div>
-            <span id="saasMrrSub" class="text-[11px] text-slate-400 mt-1">Lojas ativas</span>
-          </div>
-        </div>
-
-        <div class="neon-card rounded-2xl p-5 space-y-4">
-          <div>
-            <h3 class="text-base font-bold text-white">Painel Multi-Tenant (Lava Jatos)</h3>
-            <p class="text-xs text-slate-400">Gerencie status, vencimento e % de comissão/desconto individual por loja.</p>
-          </div>
-          <div class="overflow-x-auto -mx-2 px-2">
-            <table class="w-full text-left border-collapse min-w-[680px]">
-              <thead>
-                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
-                  <th class="py-2.5 px-2">Loja / Tenant</th>
-                  <th class="py-2.5 px-2">Mensalidade</th>
-                  <th class="py-2.5 px-2">Vencimento</th>
-                  <th class="py-2.5 px-2">% Comissão/Desc.</th>
-                  <th class="py-2.5 px-2">Status</th>
-                </tr>
-              </thead>
-              <tbody id="saasTenantsBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="neon-card rounded-2xl p-5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-bold text-white">Ajustes e Descontos Manuais (SaaS)</h3>
-              <p class="text-xs text-slate-400">Compensações em assinaturas ou comissões em caso de erro ou reclamação.</p>
-            </div>
-            <button onclick="openSaasAjusteModal()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Ajuste / Desconto</button>
-          </div>
-          <div id="saasAjustesLista" class="space-y-2 text-xs"></div>
-        </div>
-
-        <div class="neon-card rounded-2xl p-5 space-y-3">
-          <h3 class="text-base font-bold text-white">Log de Auditoria (Ajustes Manuais)</h3>
-          <div class="overflow-x-auto -mx-2 px-2">
-            <table class="w-full text-left border-collapse min-w-[680px]">
-              <thead>
-                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border">
-                  <th class="py-2 px-2">Data / Hora</th>
-                  <th class="py-2 px-2">Quem fez</th>
-                  <th class="py-2 px-2">Alvo</th>
-                  <th class="py-2 px-2">Anterior → Novo</th>
-                  <th class="py-2 px-2">Motivo</th>
-                </tr>
-              </thead>
-              <tbody id="auditLogBody" class="divide-y divide-neon-border/60 text-xs"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- =========================================================
-       ÁREA 3: PORTAL EXCLUSIVO DO FUNCIONÁRIO
-       ========================================================= -->
-  <div id="staffView" class="hidden flex-1 flex-col">
-    <main class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-6 pb-24">
-      <div class="neon-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase tracking-wider">Área do Colaborador</span>
-          <h2 class="text-xl font-extrabold text-white mt-1">Olá, <span id="staffLoggedName" class="text-neon-cyan"></span></h2>
-          <p class="text-xs text-slate-400">Acesse sua agenda, ganhos, histórico e código de indicação.</p>
-        </div>
-        <button onclick="logoutRestricted()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20">Sair</button>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <button id="staffTabBtnAgenda" onclick="switchStaffTab('agenda')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50">Minha Agenda</button>
-        <button id="staffTabBtnGanhos" onclick="switchStaffTab('ganhos')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border">Meus Ganhos &amp; Histórico</button>
-        <button id="staffTabBtnIndicacao" onclick="switchStaffTab('indicacao')" class="px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border">Código de Indicação</button>
-      </div>
-
-      <div id="staffTabAgenda" class="space-y-4">
-        <div class="neon-card rounded-2xl p-5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-bold text-white">Minha Fila e Agenda</h3>
-              <p class="text-xs text-slate-400">Filtre por data ou veja todos os seus atendimentos. Toque no status para avançar ou abra o <strong>Checklist</strong>.</p>
-            </div>
-            <input type="date" id="staffDateFilter" onchange="renderStaff()" class="rounded-xl bg-neon-bg border border-neon-border px-3 py-1.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-          </div>
-          <div class="overflow-x-auto -mx-2 px-2">
-            <table class="w-full text-left border-collapse min-w-[540px]">
-              <thead><tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-neon-border"><th class="py-2.5 px-2">Data / Hora</th><th class="py-2.5 px-2">Cliente / Veículo</th><th class="py-2.5 px-2">Serviço</th><th class="py-2.5 px-2">Comissão</th><th class="py-2.5 px-2">Ações</th></tr></thead>
-              <tbody id="staffQueueBody" class="divide-y divide-neon-border/60 text-sm"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div id="staffTabGanhos" class="hidden space-y-4">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="staffStatsGrid"></div>
-        <div class="neon-card rounded-2xl p-5 space-y-3">
-          <h3 class="text-base font-bold text-white">Histórico de Vales, Pagamentos e Ajustes</h3>
-          <div id="staffHistoryList" class="space-y-2 text-xs"></div>
-        </div>
-      </div>
-
-      <div id="staffTabIndicacao" class="hidden space-y-4">
-        <div class="neon-card rounded-2xl p-5 space-y-4">
-          <div>
-            <h3 class="text-base font-bold text-white">Seu Código de Indicação Exclusivo</h3>
-            <p class="text-xs text-slate-400">Compartilhe com clientes e amigos. Quando eles agendarem e pagarem usando seu código, você recebe bônus automático!</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <div id="staffReferralCode" class="px-5 py-3 rounded-xl bg-neon-bg border border-neon-cyan/50 text-xl font-extrabold text-neon-cyan tracking-widest">FUNC-LUCAS</div>
-            <button onclick="copyStaffReferralCode()" class="neon-btn px-4 py-3 rounded-xl text-xs">Copiar Código</button>
-          </div>
-          <div class="pt-3 border-t border-neon-border space-y-2">
-            <h4 class="text-xs font-bold uppercase text-slate-400">Clientes Indicados por Você</h4>
-            <div id="staffReferralsList" class="space-y-2 text-xs"></div>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- BOTÃO FLUTUANTE: SUPORTE AQUI -->
-  <button id="supportFloatBtn" onclick="openSupportModal()" title="Suporte aqui" aria-label="Suporte aqui"
-    class="fixed bottom-4 left-4 z-50 px-4 py-2.5 rounded-full bg-neon-card border border-neon-cyan/50 text-neon-cyan hover:border-neon-cyan hover:shadow-[0_0_18px_rgba(0,212,255,0.45)] flex items-center gap-2 shadow-xl transition-all text-xs font-bold">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-    </svg>
-    <span>Suporte aqui</span>
-  </button>
-
-  <!-- MODAL: INSTALAR APP NA TELA INICIAL (ANDROID / iPHONE / PC) -->
-  <div id="installAppModal" class="hidden fixed inset-0 z-[125] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="neon-card rounded-3xl p-6 w-full max-w-md space-y-5">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-neon-cyan/15 border border-neon-cyan/60 flex items-center justify-center shrink-0">
-            <svg class="w-7 h-7 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
-            </svg>
-          </div>
-          <div>
-            <h3 class="text-lg font-extrabold text-white">Instalar Auto Shine</h3>
-            <p class="text-xs text-slate-400">Adicione à tela inicial como um aplicativo.</p>
-          </div>
-        </div>
-        <button onclick="document.getElementById('installAppModal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg text-xs text-slate-400 border border-neon-border hover:text-white">✕</button>
-      </div>
-
-      <div id="installPromptBox" class="hidden">
-        <button onclick="confirmNativeInstall()" class="w-full neon-btn py-3.5 rounded-xl text-sm">
-          Instalar Agora na Tela Inicial
-        </button>
-      </div>
-
-      <div class="space-y-3 text-xs text-slate-300">
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-3.5 space-y-1.5">
-          <div class="font-bold text-emerald-400">Android (Google Chrome)</div>
-          <ol class="list-decimal list-inside space-y-1 text-slate-300">
-            <li>Toque nos <strong>três pontinhos (⋮)</strong> no canto superior direito.</li>
-            <li>Selecione <strong>"Adicionar à tela inicial"</strong> ou <strong>"Instalar app"</strong>.</li>
-            <li>Confirme tocando em <strong>Adicionar / Instalar</strong>.</li>
-          </ol>
-        </div>
-
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-3.5 space-y-1.5">
-          <div class="font-bold text-neon-cyan">iPhone (Safari)</div>
-          <ol class="list-decimal list-inside space-y-1 text-slate-300">
-            <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
-            <li>Role para baixo e toque em <strong>"Adicionar à Tela de Início"</strong>.</li>
-            <li>Toque em <strong>Adicionar</strong> no canto superior direito.</li>
-          </ol>
-        </div>
-      </div>
-
-      <button onclick="document.getElementById('installAppModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl text-xs font-semibold text-slate-300 border border-neon-border hover:border-neon-cyan">
-        Entendi
-      </button>
-    </div>
-  </div>
-
-  <!-- MODAL GENÉRICO -->
-  <div id="editModal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="neon-card rounded-2xl p-5 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
-      <h3 id="editModalTitle" class="text-base font-bold text-white"></h3>
-      <div id="editModalFields" class="space-y-3"></div>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 border border-neon-border">Cancelar</button>
-        <button onclick="window._modalSave()" class="neon-btn px-4 py-2 rounded-xl text-xs">Salvar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: COMPRA DO SISTEMA / PLANOS SAAS -->
-  <div id="buySystemModal" class="hidden fixed inset-0 z-[115] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="neon-card rounded-3xl p-6 w-full max-w-4xl space-y-6 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase tracking-wider">Sistema Auto Shine SaaS</span>
-          <h3 class="text-xl sm:text-2xl font-extrabold text-white mt-1">Escolha seu Plano e Adquira o Sistema</h3>
-          <p class="text-xs text-slate-400">Clique em qualquer plano abaixo para selecionar e ver o resumo imediato.</p>
-        </div>
-        <button onclick="document.getElementById('buySystemModal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-neon-border hover:text-white">✕</button>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div data-plan="Mensal" onclick="selectPlanForCheckout('Mensal', 149)" class="plan-card rounded-2xl bg-neon-bg border border-neon-border p-5 flex flex-col justify-between space-y-4">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="text-xs font-bold text-slate-400 uppercase">Mensal</div>
-              <span class="plan-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Escolher</span>
-            </div>
-            <div class="text-3xl font-extrabold text-white">R$ 149<span class="text-xs font-normal text-slate-400">/mês</span></div>
-            <ul class="text-xs text-slate-300 space-y-1.5 pt-2">
-              <li>✓ Portal do cliente + Agenda 24h</li>
-              <li>✓ Controle de Estoque e Caixa</li>
-              <li>✓ Até 3 funcionários</li>
-              <li>✓ Suporte via WhatsApp</li>
-            </ul>
-          </div>
-          <div class="w-full py-2.5 rounded-xl text-center text-xs font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10">Selecionar Mensal</div>
-        </div>
-
-        <div data-plan="Trimestral" onclick="selectPlanForCheckout('Trimestral', 399)" class="plan-card selected rounded-2xl bg-neon-bg border-2 border-neon-cyan p-5 flex flex-col justify-between space-y-4 relative">
-          <span class="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full bg-neon-cyan text-[#031021] text-[10px] font-extrabold uppercase">Mais Popular</span>
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="text-xs font-bold text-neon-cyan uppercase">Trimestral</div>
-              <span class="plan-badge text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-neon-cyan text-[#031021]">Selecionado</span>
-            </div>
-            <div class="text-3xl font-extrabold text-white">R$ 399<span class="text-xs font-normal text-slate-400">/3 meses</span></div>
-            <div class="text-[11px] text-emerald-400 font-semibold">Equivale a R$ 133/mês (Economia de 11%)</div>
-            <ul class="text-xs text-slate-200 space-y-1.5 pt-2">
-              <li>✓ Tudo do plano Mensal</li>
-              <li>✓ Funcionários ilimitados</li>
-              <li>✓ Agentes de IA &amp; Reativações WA</li>
-              <li>✓ Programa de indicação completo</li>
-            </ul>
-          </div>
-          <div class="w-full neon-btn py-2.5 rounded-xl text-center text-xs">Selecionar Trimestral</div>
-        </div>
-
-        <div data-plan="Anual" onclick="selectPlanForCheckout('Anual', 1390)" class="plan-card rounded-2xl bg-neon-bg border border-emerald-500/40 p-5 flex flex-col justify-between space-y-4">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="text-xs font-bold text-emerald-400 uppercase">Anual</div>
-              <span class="plan-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Escolher</span>
-            </div>
-            <div class="text-3xl font-extrabold text-white">R$ 1.390<span class="text-xs font-normal text-slate-400">/ano</span></div>
-            <div class="text-[11px] text-emerald-400 font-semibold">Equivale a R$ 115,80/mês (Economia de 22%)</div>
-            <ul class="text-xs text-slate-300 space-y-1.5 pt-2">
-              <li>✓ Tudo do plano Trimestral</li>
-              <li>✓ Treinamento da equipe incluso</li>
-              <li>✓ Personalização de cores e logo</li>
-              <li>✓ Suporte prioritário</li>
-            </ul>
-          </div>
-          <div class="w-full py-2.5 rounded-xl text-center text-xs font-bold border border-emerald-500/50 text-emerald-300 bg-emerald-500/10">Selecionar Anual</div>
-        </div>
-      </div>
-
-      <form id="checkoutForm" class="pt-4 border-t border-neon-border space-y-3" onsubmit="submitCheckout(event)">
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-neon-bg border border-neon-cyan/40 rounded-xl p-3">
-          <span class="text-xs text-slate-300">Plano escolhido: <strong id="checkoutPlanName" class="text-neon-cyan">Trimestral</strong></span>
-          <span class="text-sm font-extrabold text-white">Total a pagar: <span id="checkoutPlanValue" class="text-emerald-400">R$ 399,00</span></span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input id="chkBizName" required placeholder="Nome do seu Lava Jato" class="rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-          <input id="chkOwnerName" required placeholder="Seu nome completo" class="rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-          <input id="chkPhone" required placeholder="WhatsApp para ativação" class="rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none" />
-          <select id="chkPayMethod" class="rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-xs text-white focus:border-neon-cyan focus:outline-none">
-            <option>Pix (Ativação Imediata)</option>
-            <option>Cartão de Crédito</option>
-            <option>Boleto Bancário</option>
-          </select>
-        </div>
-        <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Confirmar Pedido e Prosseguir</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: SUPORTE AQUI -->
-  <div id="supportModal" class="hidden fixed inset-0 z-[115] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="neon-card rounded-2xl p-5 w-full max-w-md space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Suporte aqui</h3>
-        <button onclick="document.getElementById('supportModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm">✕</button>
-      </div>
-      <p class="text-xs text-slate-300">Precisa de ajuda com agendamentos, dúvidas sobre serviços ou quer falar com nossa equipe?</p>
-      <div class="space-y-2">
-        <a href="https://wa.me/5567999998888?text=Ol%C3%A1!%20Preciso%20de%20suporte%20no%20sistema%20Auto%20Shine." target="_blank" class="w-full neon-btn py-3 rounded-xl text-xs flex items-center justify-center gap-2">
-          Falar no WhatsApp agora
-        </a>
-        <button onclick="document.getElementById('supportModal').classList.add('hidden'); openBuySystemModal();" class="w-full py-2.5 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">
-          Ver Planos / Comprar o Sistema
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL DE CHECKLIST DE ENTRADA DO VEÍCULO -->
-  <div id="checklistModal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="neon-card rounded-2xl p-5 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
-      <h3 id="chkTitle" class="text-base font-bold text-white">Checklist de Entrada</h3>
-      <div class="space-y-2 text-sm text-slate-200">
-        <label class="flex items-center gap-2"><input type="checkbox" id="chkRiscos" class="accent-[#00d4ff]" /> Riscos na lataria</label>
-        <label class="flex items-center gap-2"><input type="checkbox" id="chkAmassados" class="accent-[#00d4ff]" /> Amassados</label>
-        <label class="flex items-center gap-2"><input type="checkbox" id="chkObjetos" class="accent-[#00d4ff]" /> Objetos de valor no interior</label>
-      </div>
-      <div>
-        <label class="text-xs text-slate-400 block mb-1">Observações</label>
-        <textarea id="chkObs" rows="2" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white focus:border-neon-cyan focus:outline-none"></textarea>
-      </div>
-      <div class="space-y-2">
-        <label class="text-xs text-slate-400 block">Fotos de entrada (até 2 fotos)</label>
-        <div class="flex gap-2">
-          <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40">
-            + Anexar foto
-            <input type="file" accept="image/*" class="hidden" onchange="handleChecklistPhoto(event)" />
-          </label>
-          <span id="chkPhotoCount" class="text-[11px] text-slate-400 self-center">0/2</span>
-        </div>
-        <div id="chkPhotosPreview" class="flex gap-2"></div>
-      </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="document.getElementById('checklistModal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 border border-neon-border">Fechar</button>
-        <button onclick="saveChecklist()" class="neon-btn px-4 py-2 rounded-xl text-xs">Salvar Checklist</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // =========================================================
-    // INSTALAÇÃO PWA (Android / Desktop / iPhone)
-    // =========================================================
-    let deferredInstallPrompt = null;
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const box = document.getElementById("installPromptBox");
-      if (box) box.classList.remove("hidden");
-    });
-
-    window.addEventListener("appinstalled", () => {
-      deferredInstallPrompt = null;
-      const box = document.getElementById("installPromptBox");
-      if (box) box.classList.add("hidden");
-      showToast("Auto Shine instalado na sua tela inicial!");
-    });
-
-    function triggerInstallApp() {
-      const modal = document.getElementById("installAppModal");
-      const box = document.getElementById("installPromptBox");
-      if (deferredInstallPrompt && box) box.classList.remove("hidden");
-      modal.classList.remove("hidden");
-    }
-
-    async function confirmNativeInstall() {
-      if (!deferredInstallPrompt) return showToast("Siga as instruções do seu navegador abaixo.");
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === "accepted") {
-        document.getElementById("installAppModal").classList.add("hidden");
-      }
-      deferredInstallPrompt = null;
-    }
-
-    // =========================================================
-    // UTILITÁRIOS E ESTADO
-    // =========================================================
-    const pad2 = (n) => String(n).padStart(2, "0");
-    const toISO = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-    const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-    const NOW = new Date();
-    const TODAY_STR = toISO(NOW);
-    const TIME_SLOTS = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
-    const DAILY_GOAL = 600;
-    const MONTHLY_GOAL = 10000;
-    const STORAGE_KEY = "autoshine_v2_pwa_state";
-
-    const calState = {
-      client: { year: NOW.getFullYear(), month: NOW.getMonth() },
-      admin:  { year: NOW.getFullYear(), month: NOW.getMonth() },
-      fin:    { year: NOW.getFullYear(), month: NOW.getMonth() }
-    };
-
-    let clientSelectedDate = TODAY_STR;
-    let clientSelectedSlot = null;
-    let adminSelectedDate = TODAY_STR;
-    let finSelectedDate = TODAY_STR;
-    let selectedServiceId = "lav-completa";
-    let fbRating = 0, fbPhotoData = "";
-    let compIdx = 0, reatIdx = 0;
-
-    let currentUser = null;
-    let checklistTargetId = null;
-    let selectedCheckoutPlan = { name: "Trimestral", value: 399 };
-
-    function nowStamp() {
-      const d = new Date();
-      return `${formatDateBR(toISO(d))} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-    }
-    function formatBRL(v) { return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
-    function formatDateBR(iso) {
-      if (!iso) return "-";
-      const [y, m, d] = String(iso).slice(0, 10).split("-");
-      return `${d}/${m}/${y}`;
-    }
-    function normalizePhone(s) { return String(s || "").replace(/\D/g, ""); }
-    function formatPhoneDisplay(s) {
-      const d = normalizePhone(s);
-      if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
-      return s || "-";
-    }
-    function esc(v) {
-      return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-    }
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      clearTimeout(window._tTimer);
-      window._tTimer = setTimeout(() => t.classList.add("hidden"), 4200);
-    }
-
-    // =========================================================
-    // DADOS PADRÃO + PERSISTÊNCIA EM LOCALSTORAGE
-    // =========================================================
-    let saasPct = 12;
-    let saasTenants = [
-      { id: "autoshine", nome: "Auto Shine", mensalidade: 199, vencimento: "2027-01-10", pct: 12, status: "ativo" },
-      { id: "central", nome: "Lava Rápido Central", mensalidade: 149, vencimento: "2027-01-05", pct: 10, status: "pendente" },
-      { id: "brilhototal", nome: "Brilho Total", mensalidade: 249, vencimento: "2026-12-18", pct: 15, status: "suspenso" }
-    ];
-    let auditLog = [
-      { dataHora: "24/12/2026 09:15", autor: "Admin SaaS", alvo: "Auto Shine • Assinatura", anterior: "R$ 199,00", novo: "R$ 169,00", motivo: "Desconto promocional não aplicado" }
-    ];
-    let closedCashDays = {};
-
-    let aiConfig = { provider: "openai", apiKey: "", temperature: 0.7 };
-    let aiAgents = [
-      { id: "ai1", nome: "Pós-Lavagem VIP", gatilho: "pos-servico", ativo: true, prompt: "Oi {cliente}! Seu {veiculo} acabou de sair brilhando do serviço {servico} ({valor}). Obrigado pela preferência!" },
-      { id: "ai2", nome: "Reativação 15 dias", gatilho: "reativacao", ativo: true, prompt: "E aí, {cliente}! Que tal agendar uma {servico} para deixar o {veiculo} zerado de novo?" }
-    ];
-
-    let services = [
-      { id: "lav-simples", nome: "Lavagem Simples", preco: 50, duracao: "35 min", desc: "Lavagem externa com shampoo neutro e secagem.", fotoUrl: "", videoUrl: "", receita: [{ id: "e3", qtd: 0.04 }] },
-      { id: "lav-completa", nome: "Lavagem Completa", preco: 80, duracao: "55 min", desc: "Externa + aspiração interna, painel e pretinho.", fotoUrl: "", videoUrl: "", receita: [{ id: "e3", qtd: 0.05 }, { id: "e2", qtd: 0.03 }] },
-      { id: "ducha-cera", nome: "Ducha + Cera", preco: 70, duracao: "45 min", desc: "Ducha técnica seguida de cera protetora.", fotoUrl: "", videoUrl: "", receita: [{ id: "e1", qtd: 0.05 }, { id: "e3", qtd: 0.03 }] },
-      { id: "higienizacao", nome: "Higienização Interna", preco: 180, duracao: "2h", desc: "Limpeza profunda de bancos, carpetes e teto.", fotoUrl: "", videoUrl: "", receita: [{ id: "e3", qtd: 0.1 }] }
-    ];
-
-    let equipe = [
-      { user_id: "f1", nome: "Lucas Almeida", role: "funcionario", comissao_pct: 40, codigoIndicacao: "FUNC-LUCAS" },
-      { user_id: "f2", nome: "Marcos Silva", role: "funcionario", comissao_pct: 35, codigoIndicacao: "FUNC-MARCOS" },
-      { user_id: "f3", nome: "Rafael Costa", role: "funcionario", comissao_pct: 30, codigoIndicacao: "FUNC-RAFAEL" }
-    ];
-
-    let repasses = [
-      { id: "r1", user_id: "f1", tipo: "vale", valor: 50, data: TODAY_STR },
-      { id: "r2", user_id: "f2", tipo: "pagamento", valor: 40, data: TODAY_STR }
-    ];
-
-    let ajustesManuais = [
-      { id: "aj1", user_id: "f1", tipo: "desconto", valor: 15, motivo: "Erro no sistema: desconto não aplicado", data: TODAY_STR }
-    ];
-
-    let saasAjustes = [
-      { id: "sa1", alvo: "Auto Shine • Assinatura", tipo: "desconto", valor: 30, motivo: "Compensação promocional", data: TODAY_STR }
-    ];
-
-    let state = {
-      clientes: [
-        { id: "c1", nome: "João Pedro", telefone: "67991234567", veiculo: "Civic Prata", placa: "HJK1122", data_cadastro: "2026-11-10", ultimo_disparo: "", pacoteSaldo: 3 },
-        { id: "c2", nome: "Patrícia Silva", telefone: "67992345678", veiculo: "HB20 Branco", placa: "OOK3344", data_cadastro: "2026-12-03", ultimo_disparo: "", pacoteSaldo: 0 },
-        { id: "c3", nome: "Roberto Dias", telefone: "67993456789", veiculo: "S10 Preta", placa: "NRR7788", data_cadastro: "2026-12-15", ultimo_disparo: "2026-12-12", pacoteSaldo: 1 },
-        { id: "c4", nome: "Camila Torres", telefone: "67994567890", veiculo: "Polo Cinza", placa: "QAZ9090", data_cadastro: TODAY_STR, ultimo_disparo: "", pacoteSaldo: 0 }
-      ],
-      agendamentos: [
-        { id: "ag1", data: TODAY_STR, hora: "08:00", clienteId: "c1", cliente: "João Pedro", telefone: "67991234567", veiculo: "Civic Prata", servico: "Lavagem Completa", valor: 80, status: "Pronto", pago: true, forma: "Pix", funcionarioId: "f1", comissao: 32, indicacao: "FUNC-LUCAS", checklist: { riscos: false, amassados: false, objetos: true, obs: "Óculos no console", fotos: [] } },
-        { id: "ag2", data: TODAY_STR, hora: "10:00", clienteId: "c2", cliente: "Patrícia Silva", telefone: "67992345678", veiculo: "HB20 Branco", servico: "Ducha + Cera", valor: 70, status: "Lavando", pago: false, forma: "", funcionarioId: "f2", comissao: 24.5, indicacao: "", checklist: null },
-        { id: "ag3", data: TODAY_STR, hora: "14:00", clienteId: "c3", cliente: "Roberto Dias", telefone: "67993456789", veiculo: "S10 Preta", servico: "Higienização Interna", valor: 180, status: "Pronto", pago: true, forma: "Cartão", funcionarioId: "f1", comissao: 72, indicacao: "", checklist: null },
-        { id: "ag4", data: TODAY_STR, hora: "16:00", clienteId: "c4", cliente: "Camila Torres", telefone: "67994567890", veiculo: "Polo Cinza", servico: "Lavagem Simples", valor: 50, status: "Confirmado", pago: false, forma: "", funcionarioId: "f3", comissao: 15, indicacao: "FUNC-LUCAS", checklist: null }
-      ],
-      despesas: [
-        { id: "d1", data: TODAY_STR, descricao: "Shampoo Neutro", valor: 58 }
-      ],
-      estoque: [
-        { id: "e1", produto: "Cera Líquida", qtd: 1.0, unidade: "L", minimo: 20, nivel: 12 },
-        { id: "e2", produto: "Pretinho para Pneus", qtd: 2.0, unidade: "L", minimo: 20, nivel: 18 },
-        { id: "e3", produto: "Shampoo Neutro", qtd: 10.0, unidade: "L", minimo: 20, nivel: 65 }
-      ],
-      feedbacks: [
-        { id: "f1", nome: "Patrícia Silva", nota: 5, texto: "Meu carro ficou impecável!", foto: "", data: TODAY_STR }
-      ]
-    };
-
-    function saveLocal() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ saasPct, saasTenants, auditLog, closedCashDays, aiConfig, aiAgents, services, equipe, repasses, ajustesManuais, saasAjustes, state }));
-      } catch (e) {}
-    }
-    function loadLocal() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const data = JSON.parse(raw);
-        if (data.saasPct !== undefined) saasPct = data.saasPct;
-        if (data.saasTenants) saasTenants = data.saasTenants;
-        if (data.auditLog) auditLog = data.auditLog;
-        if (data.closedCashDays) closedCashDays = data.closedCashDays;
-        if (data.aiConfig) aiConfig = data.aiConfig;
-        if (data.aiAgents) aiAgents = data.aiAgents;
-        if (data.services) services = data.services;
-        if (data.equipe) equipe = data.equipe;
-        if (data.repasses) repasses = data.repasses;
-        if (data.ajustesManuais) ajustesManuais = data.ajustesManuais;
-        if (data.saasAjustes) saasAjustes = data.saasAjustes;
-        if (data.state) state = data.state;
-      } catch (e) {}
-    }
-    loadLocal();
-
-    const RECEIPT_TEMPLATES = [
-      (b) => `Olá, ${b.cliente}! Comprovante Auto Shine: *${b.servico}* concluído em ${formatDateBR(b.data)} às ${b.hora} (${formatBRL(b.valor)}).`,
-      (b) => `Oi, ${b.cliente}! Seu ${b.veiculo} ficou brilhando! *${b.servico}* • ${formatBRL(b.valor)}. Obrigado!`,
-      (b) => `Obrigado pela visita, ${b.cliente}! Confirmamos *${b.servico}* (${formatBRL(b.valor)}). Volte sempre!`,
-      (b) => `Olá, ${b.cliente}! Recibo Auto Shine: *${b.servico}* no ${b.veiculo} — ${formatBRL(b.valor)}.`,
-      (b) => `${b.cliente}, agradecemos a preferência! *${b.servico}* | ${formatDateBR(b.data)} | ${formatBRL(b.valor)}.`
-    ];
-    const REACTIVATION_TEMPLATES = [
-      (c) => `Oi ${c.nome}, tudo bem? Que tal agendar uma lavagem para o ${c.veiculo} esta semana?`,
-      (c) => `Olá, ${c.nome}! Sentimos falta do ${c.veiculo} no Auto Shine. Temos horários livres!`,
-      (c) => `Fala ${c.nome}! Bora deixar o ${c.veiculo} brilhando novamente?`,
-      (c) => `Oi ${c.nome}! Posso reservar um horário para o ${c.veiculo}?`,
-      (c) => `E aí, ${c.nome}! Vamos renovar o brilho do ${c.veiculo}?`
-    ];
-
-    let loggedClient = state.clientes[0];
-
-    // =========================================================
-    // MODAIS DE COMPRA DO SISTEMA (CARDS CLICÁVEIS) E SUPORTE
-    // =========================================================
-    function openBuySystemModal() {
-      selectPlanForCheckout(selectedCheckoutPlan.name, selectedCheckoutPlan.value);
-      document.getElementById("buySystemModal").classList.remove("hidden");
-    }
-    function selectPlanForCheckout(name, value) {
-      selectedCheckoutPlan = { name, value };
-      document.querySelectorAll(".plan-card").forEach(card => {
-        const active = card.dataset.plan === name;
-        card.classList.toggle("selected", active);
-        const badge = card.querySelector(".plan-badge");
-        if (badge) {
-          badge.textContent = active ? "Selecionado" : "Escolher";
-          badge.className = active
-            ? "plan-badge text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-neon-cyan text-[#031021]"
-            : "plan-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300";
-        }
-      });
-      document.getElementById("checkoutPlanName").textContent = name;
-      document.getElementById("checkoutPlanValue").textContent = formatBRL(value);
-      document.getElementById("checkoutForm").classList.remove("hidden");
-    }
-    function submitCheckout(e) {
-      e.preventDefault();
-      if (!selectedCheckoutPlan) return;
-      const biz = document.getElementById("chkBizName").value.trim();
-      const owner = document.getElementById("chkOwnerName").value.trim();
-      const pay = document.getElementById("chkPayMethod").value;
-      saasTenants.push({
-        id: "t" + Date.now(), nome: biz, mensalidade: selectedCheckoutPlan.value,
-        vencimento: TODAY_STR, pct: saasPct, status: "pendente"
-      });
-      auditLog.unshift({ dataHora: nowStamp(), autor: "Checkout Online", alvo: `${biz} (${selectedCheckoutPlan.name})`, anterior: "—", novo: formatBRL(selectedCheckoutPlan.value), motivo: `Pedido via ${pay} por ${owner}` });
-      saveLocal();
-      document.getElementById("buySystemModal").classList.add("hidden");
-      showToast(`Pedido do plano ${selectedCheckoutPlan.name} registrado para "${biz}"!`);
-    }
-    function openSupportModal() {
-      document.getElementById("supportModal").classList.remove("hidden");
-    }
-
-    // =========================================================
-    // NAVEGAÇÃO DE TELAS E LOGIN UNIFICADO
-    // =========================================================
-    function switchAppMode(mode) {
-      ["clientView", "loginView", "adminView", "staffView"].forEach(id => {
-        const el = document.getElementById(id);
-        el.classList.add("hidden");
-        if (id !== "clientView") el.classList.remove("flex");
-      });
-      const target = document.getElementById(mode + "View");
-      target.classList.remove("hidden");
-      if (mode !== "client") target.classList.add("flex");
-
-      document.getElementById("headerPortalBtn").classList.toggle("hidden", mode === "client");
-      document.getElementById("headerRestrictedBtn").classList.toggle("hidden", mode !== "client");
-      document.getElementById("supportFloatBtn").classList.toggle("hidden", mode === "admin" || mode === "staff");
-
-      if (mode === "client") updateClientViewState();
-      if (mode === "admin") renderAdminAll();
-      if (mode === "staff") {
-        document.getElementById("staffDateFilter").value = "";
-        renderStaff();
-      }
-    }
-
-    function openRestrictedAccess() {
-      if (!currentUser) return switchAppMode("login");
-      if (currentUser.role === "funcionario") return switchAppMode("staff");
-      switchAppMode("admin");
-    }
-
-    function fillLogin(email) {
-      document.getElementById("loginEmail").value = email;
-      document.getElementById("loginPass").value = "1234";
-    }
-
-    document.getElementById("unifiedLoginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-      const pass = document.getElementById("loginPass").value.trim();
-      if (pass !== "1234") return showToast("Senha incorreta (demo: 1234).");
-
-      if (email === "dono@autoshine.com") {
-        currentUser = { email, nome: "Gestor Auto Shine", role: "dono", staffId: null };
-      } else if (email === "saas@vitrina.com") {
-        currentUser = { email, nome: "Admin SaaS", role: "saas_owner", staffId: null };
-      } else if (email === "funcionario@autoshine.com") {
-        currentUser = { email, nome: "Lucas Almeida", role: "funcionario", staffId: "f1" };
-      } else {
-        return showToast("E-mail não reconhecido. Use uma das contas demo abaixo.");
-      }
-
-      document.getElementById("navTabConfig").classList.toggle("hidden", currentUser.role !== "saas_owner");
-      showToast(`Bem-vindo, ${currentUser.nome}!`);
-      if (currentUser.role === "funcionario") {
-        switchAppMode("staff");
-      } else {
-        switchAppMode("admin");
-      }
-    });
-
-    function logoutRestricted() {
-      currentUser = null;
-      showToast("Você saiu da área restrita.");
-      switchAppMode("client");
-    }
-
-    function switchTab(tabId) {
-      const titles = {
-        visao: "Visão Geral", agenda: "Agenda / Calendário", clientes: "Clientes & Pacotes",
-        servicos: "Serviços & Cards", comprovantes: "Comprovantes & Reativações",
-        estoque: "Estoque", financeiro: "Financeiro & Caixa",
-        comissoes: "Comissões & Equipe", ia: "Agentes de IA & Integrações",
-        config: "Configurações SaaS"
-      };
-      document.querySelectorAll(".tab-section").forEach(el => el.classList.add("hidden"));
-      document.getElementById(`tab-${tabId}`).classList.remove("hidden");
-      document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabId));
-      document.getElementById("pageTitle").textContent = titles[tabId] || "Visão Geral";
-      document.getElementById("sidebar").classList.add("-translate-x-full");
-      document.getElementById("sidebarOverlay").classList.add("hidden");
-    }
-
-    document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.remove("-translate-x-full");
-      document.getElementById("sidebarOverlay").classList.remove("hidden");
-    });
-    document.getElementById("sidebarOverlay").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.add("-translate-x-full");
-      document.getElementById("sidebarOverlay").classList.add("hidden");
-    });
-
-    function switchSubTab(sub) {
-      const comp = sub === "comp";
-      document.getElementById("subTabComp").classList.toggle("hidden", !comp);
-      document.getElementById("subTabReat").classList.toggle("hidden", comp);
-      document.getElementById("subTabBtnComp").className = comp ? "px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50" : "px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border";
-      document.getElementById("subTabBtnReat").className = !comp ? "px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50" : "px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border";
-    }
-
-    // =========================================================
-    // NAVEGAÇÃO DE MÊS / ANO
-    // =========================================================
-    function shiftMonth(who, delta) {
-      const d = new Date(calState[who].year, calState[who].month + delta, 1);
-      calState[who].year = d.getFullYear();
-      calState[who].month = d.getMonth();
-      if (who === "client") renderClientCalendar();
-      if (who === "admin") renderAdminCalendar();
-      if (who === "fin") renderFinMiniCal();
-    }
-    function setMonthFromInput(who, val) {
-      if (!val || !/^\d{4}-\d{2}$/.test(val)) return;
-      const [y, m] = val.split("-").map(Number);
-      calState[who].year = y; calState[who].month = m - 1;
-      if (who === "client") renderClientCalendar();
-      if (who === "admin") renderAdminCalendar();
-      if (who === "fin") renderFinMiniCal();
-    }
-    function goToday(who) {
-      calState[who].year = NOW.getFullYear(); calState[who].month = NOW.getMonth();
-      if (who === "client") { clientSelectedDate = TODAY_STR; clientSelectedSlot = null; renderClientCalendar(); renderClientTimeSlots(); updateBookingPreview(); }
-      if (who === "admin") { adminSelectedDate = TODAY_STR; renderAdminCalendar(); }
-      if (who === "fin") { finSelectedDate = TODAY_STR; renderFinanceSummary(); }
-    }
-
-    // =========================================================
-    // PORTAL DO CLIENTE
-    // =========================================================
-    function fillDemoClient() {
-      document.getElementById("authName").value = "João Pedro";
-      document.getElementById("authPhone").value = "(67) 99123-4567";
-    }
-    document.getElementById("clientLoginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const nome = document.getElementById("authName").value.trim();
-      const phone = normalizePhone(document.getElementById("authPhone").value);
-      loggedClient = state.clientes.find(c => normalizePhone(c.telefone) === phone) || {
-        id: "c" + Date.now(), nome, telefone: phone, veiculo: document.getElementById("authVehicle").value || "Não informado", placa: document.getElementById("authPlate").value || "-", data_cadastro: TODAY_STR, pacoteSaldo: 0
-      };
-      if (!state.clientes.some(c => c.id === loggedClient.id)) state.clientes.push(loggedClient);
-      saveLocal();
-      updateClientViewState();
-    });
-    function logoutClient() { loggedClient = null; updateClientViewState(); }
-    function updateClientViewState() {
-      const auth = document.getElementById("clientAuthScreen");
-      const portal = document.getElementById("clientPortalScreen");
-      if (loggedClient) {
-        auth.classList.add("hidden"); portal.classList.remove("hidden");
-        document.getElementById("portalWelcomeName").textContent = loggedClient.nome;
-        document.getElementById("portalClientName").textContent = loggedClient.nome;
-        document.getElementById("portalClientPhone").textContent = formatPhoneDisplay(loggedClient.telefone);
-        const pb = document.getElementById("portalPackageBadge");
-        pb.textContent = loggedClient.pacoteSaldo > 0 ? `Pacote ativo: ${loggedClient.pacoteSaldo} lavagem(ns) restante(s)` : "Sem pacote ativo";
-        renderClientServices(); renderClientCalendar(); renderClientTimeSlots(); renderClientMyBookings(); renderStarPicker(); renderFeedbacks();
-      } else {
-        portal.classList.add("hidden"); auth.classList.remove("hidden");
-      }
-    }
-    function renderClientServices() {
-      const sel = services.find(s => s.id === selectedServiceId) || services[0];
-      document.getElementById("selectedServiceSummary").textContent = `${sel.nome} (${formatBRL(sel.preco)})`;
-      document.getElementById("clientServicesGrid").innerHTML = services.map(s => {
-        const isSel = s.id === selectedServiceId;
-        const mediaHtml = s.videoUrl
-          ? `<video src="${esc(s.videoUrl)}" controls class="w-full h-32 object-cover rounded-xl border border-neon-border bg-black"></video>`
-          : (s.fotoUrl ? `<img src="${esc(s.fotoUrl)}" alt="${esc(s.nome)}" class="w-full h-32 object-cover rounded-xl border border-neon-border" />` : "");
-        return `<div onclick="selectedServiceId='${s.id}'; renderClientServices(); updateBookingPreview();" class="service-card neon-card rounded-2xl overflow-hidden cursor-pointer flex flex-col p-4 gap-2 ${isSel ? 'selected' : ''}">
-          ${mediaHtml}
-          <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-neon-cyan/15 text-[10px] font-bold text-neon-cyan">${esc(s.duracao)}</span><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${isSel ? 'bg-neon-cyan text-[#031021]' : 'bg-slate-800 text-slate-300'}">${isSel ? 'Selecionado' : 'Escolher'}</span></div>
-          <h4 class="font-bold text-white text-sm">${esc(s.nome)}</h4>
-          <p class="text-xs text-slate-400 flex-1">${esc(s.desc)}</p>
-          <div class="text-lg font-extrabold text-neon-cyan pt-2 border-t border-neon-border/70">${formatBRL(s.preco)}</div>
-        </div>`;
-      }).join("");
-    }
-    function renderClientCalendar() {
-      const { year, month } = calState.client;
-      const prefix = `${year}-${pad2(month + 1)}`;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const firstWeekday = new Date(year, month, 1).getDay();
-      document.getElementById("clientCalTitle").textContent = `${MONTH_NAMES[month]} ${year}`;
-      document.getElementById("clientMonthPicker").value = prefix;
-      const grid = document.getElementById("clientCalendarGrid");
-      grid.innerHTML = "<div></div>".repeat(firstWeekday);
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dStr = `${prefix}-${pad2(day)}`;
-        const btn = document.createElement("button");
-        btn.className = `cal-day rounded-xl p-2 flex items-center justify-center ${dStr === clientSelectedDate ? 'selected' : ''} ${dStr === TODAY_STR ? 'today' : ''}`;
-        btn.onclick = () => { clientSelectedDate = dStr; clientSelectedSlot = null; renderClientCalendar(); renderClientTimeSlots(); updateBookingPreview(); };
-        btn.innerHTML = `<span class="text-xs font-bold ${dStr === TODAY_STR ? 'text-neon-cyan' : 'text-white'}">${day}</span>`;
-        grid.appendChild(btn);
-      }
-      document.getElementById("clientSelectedDateLabel").textContent = formatDateBR(clientSelectedDate);
-    }
-    function renderClientTimeSlots() {
-      const dayItems = state.agendamentos.filter(a => a.data === clientSelectedDate);
-      document.getElementById("clientTimeSlotsGrid").innerHTML = TIME_SLOTS.map(slot => {
-        const found = dayItems.find(a => a.hora === slot);
-        if (found) {
-          const isConf = found.status === "Confirmado" || (loggedClient && found.clienteId === loggedClient.id);
-          return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border ${isConf ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan' : 'bg-[#ef4444]/15 border-[#ef4444]/70 text-rose-400 cursor-not-allowed'}">${slot} • ${isConf ? 'Confirmado' : 'Ocupado'}</button>`;
-        }
-        const isSel = clientSelectedSlot === slot;
-        return `<button onclick="clientSelectedSlot='${slot}'; renderClientTimeSlots(); updateBookingPreview();" class="py-2.5 px-3 rounded-xl text-xs font-bold border ${isSel ? 'bg-[#10b981] text-[#031021] border-[#10b981]' : 'bg-[#10b981]/15 border-[#10b981]/70 text-emerald-300 hover:bg-[#10b981]/25'}">${slot} • Livre</button>`;
-      }).join("");
-    }
-    function updateBookingPreview() {
-      const box = document.getElementById("clientBookingPreview");
-      const btn = document.getElementById("confirmClientBookingBtn");
-      const srv = services.find(s => s.id === selectedServiceId) || services[0];
-      if (!clientSelectedSlot) {
-        box.innerHTML = `Clique em um horário <strong class="text-emerald-400">VERDE (Livre)</strong> para agendar.`;
-        btn.disabled = true; btn.className = "w-full py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed";
-        return;
-      }
-      const userName = loggedClient ? loggedClient.nome : "Cliente";
-      box.innerHTML = `<div class="space-y-1">
-        <div>Cliente: <strong class="text-white">${esc(userName)}</strong></div>
-        <div>Serviço: <strong class="text-white">${esc(srv.nome)}</strong> em <strong class="text-neon-cyan">${formatDateBR(clientSelectedDate)} às ${clientSelectedSlot}</strong></div>
-        <div>Valor: <strong class="text-emerald-400">${formatBRL(srv.preco)}</strong></div>
-      </div>`;
-      btn.disabled = false; btn.className = "w-full neon-btn py-3 rounded-xl text-sm";
-    }
-    function confirmClientBooking() {
-      if (!loggedClient || !clientSelectedSlot) return;
-      const srv = services.find(s => s.id === selectedServiceId) || services[0];
-      const cod = document.getElementById("codigoAmigo").value.trim().toUpperCase();
-      state.agendamentos.push({
-        id: "ag" + Date.now(), data: clientSelectedDate, hora: clientSelectedSlot,
-        clienteId: loggedClient.id, cliente: loggedClient.nome, telefone: loggedClient.telefone, veiculo: loggedClient.veiculo || "Veículo",
-        servico: srv.nome, valor: srv.preco, status: "Confirmado", pago: false, forma: "", funcionarioId: "f1", comissao: srv.preco * 0.4, indicacao: cod, checklist: null
-      });
-      document.getElementById("codigoAmigo").value = "";
-      clientSelectedSlot = null;
-      saveLocal();
-      renderClientTimeSlots(); renderClientMyBookings(); updateBookingPreview();
-      showToast(`Agendamento de ${loggedClient.nome} confirmado!`);
-    }
-    function renderClientMyBookings() {
-      const mine = state.agendamentos.filter(a => loggedClient && a.clienteId === loggedClient.id).sort((a,b) => b.data.localeCompare(a.data));
-      document.getElementById("clientMyBookingsList").innerHTML = mine.map(b => `
-        <div class="rounded-xl bg-neon-bg border border-neon-cyan/35 p-3.5 space-y-1">
-          <div class="flex items-center justify-between"><span class="text-xs font-bold text-neon-cyan">${formatDateBR(b.data)} • ${b.hora}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neon-cyan/20 text-neon-cyan">${b.status}</span></div>
-          <div class="text-xs text-slate-300">Cliente: <strong class="text-white">${esc(b.cliente)}</strong></div>
-          <div class="font-bold text-white text-sm">${esc(b.servico)}</div>
-          <div class="text-xs text-slate-400">${esc(b.veiculo)} • <strong class="text-emerald-400">${formatBRL(b.valor)}</strong></div>
-        </div>`).join("");
-    }
-    function renderStarPicker() {
-      const el = document.getElementById("starPicker");
-      if (el) el.innerHTML = [1,2,3,4,5].map(n => `<button type="button" onclick="fbRating=${n}; renderStarPicker()" class="${n <= fbRating ? 'text-amber-400' : 'text-slate-600'}">★</button>`).join("");
-    }
-    function handleFeedbackPhoto(e) {
-      const f = e.target.files && e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = () => { fbPhotoData = r.result; const p = document.getElementById("fbPhotoPreview"); p.src = fbPhotoData; p.classList.remove("hidden"); }; r.readAsDataURL(f);
-    }
-    document.getElementById("feedbackForm").addEventListener("submit", (e) => {
-      e.preventDefault(); if (!fbRating) return showToast("Escolha de 1 a 5 estrelas.");
-      state.feedbacks.unshift({ id: "fb" + Date.now(), nome: loggedClient ? loggedClient.nome : "Cliente", nota: fbRating, texto: document.getElementById("fbText").value.trim(), foto: fbPhotoData, data: TODAY_STR });
-      e.target.reset(); fbRating = 0; fbPhotoData = ""; document.getElementById("fbPhotoPreview").classList.add("hidden");
-      saveLocal();
-      renderStarPicker(); renderFeedbacks(); showToast("Obrigado pela avaliação!");
-    });
-    function renderFeedbacks() {
-      const avg = state.feedbacks.length ? (state.feedbacks.reduce((s,f)=>s+f.nota,0)/state.feedbacks.length).toFixed(1) : "0.0";
-      document.getElementById("fbSummary").innerHTML = `<span class="text-amber-400 text-lg">★</span> <strong class="text-white">${avg}</strong> • ${state.feedbacks.length} avaliação(ões)`;
-      document.getElementById("feedbackWall").innerHTML = state.feedbacks.map(f => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-3.5 space-y-1.5">
-          <div class="flex justify-between text-xs"><strong class="text-white">${esc(f.nome)}</strong><span class="text-slate-500">${formatDateBR(f.data)}</span></div>
-          <div class="text-amber-400 text-sm">${"★".repeat(f.nota)}</div>
-          <p class="text-xs text-slate-300">${esc(f.texto)}</p>
-          ${f.foto ? `<img src="${f.foto}" class="w-full max-h-48 object-cover rounded-lg border border-neon-border" />` : ""}
-        </div>`).join("");
-    }
-
-    // =========================================================
-    // PAINEL DE GESTÃO (ADMIN + IA + SAAS)
-    // =========================================================
-    const soma = (l, k) => l.reduce((t, x) => t + Number(x[k] || 0), 0);
-
-    function renderAdminAll() {
-      const activeCount = equipe.filter(p => p.role === "funcionario").length;
-      document.getElementById("loggedUserBadge").textContent = currentUser ? currentUser.nome : "Gestor";
-      document.getElementById("activeStaffCountText").textContent = `${activeCount} funcionários`;
-      document.getElementById("kpiCapacityStaffLabel").textContent = `${activeCount} func.`;
-      document.getElementById("queueTodayLabel").textContent = formatDateBR(TODAY_STR);
-
-      const dayItems = state.agendamentos.filter(a => a.data === TODAY_STR);
-      const dayRev = dayItems.filter(a => a.pago).reduce((s,a)=>s+a.valor,0);
-      const monthRev = state.agendamentos.filter(a => a.pago && a.data.startsWith(TODAY_STR.slice(0,7))).reduce((s,a)=>s+a.valor,0);
-      const circum = 97.4;
-
-      document.getElementById("kpiDayRevenue").textContent = formatBRL(dayRev);
-      const dPct = Math.min(100, Math.round(dayRev / DAILY_GOAL * 100));
-      document.getElementById("kpiGoalPct").textContent = `${dPct}%`;
-      document.getElementById("dayRevenueDonutArc").style.strokeDashoffset = (circum - circum * dPct / 100).toFixed(1);
-
-      document.getElementById("kpiMonthRevenue").textContent = formatBRL(monthRev);
-      const mPct = Math.min(100, Math.round(monthRev / MONTHLY_GOAL * 100));
-      document.getElementById("kpiMonthPct").textContent = `${mPct}%`;
-      document.getElementById("monthRevenueDonutArc").style.strokeDashoffset = (circum - circum * mPct / 100).toFixed(1);
-
-      const capTotal = Math.max(1, activeCount * 6);
-      const cPct = Math.min(100, Math.round(dayItems.length / capTotal * 100));
-      document.getElementById("kpiCapacity").textContent = `${dayItems.length}/${capTotal}`;
-      document.getElementById("capacityDonutPct").textContent = `${cPct}%`;
-      document.getElementById("capacityDonutArc").style.strokeDashoffset = (circum - circum * cPct / 100).toFixed(1);
-
-      document.getElementById("adminDailyQueueBody").innerHTML = dayItems.map(a => `
-        <tr>
-          <td class="py-2.5 px-2 font-bold text-neon-cyan">${a.hora}</td>
-          <td class="py-2.5 px-2"><div class="font-semibold text-white">${esc(a.cliente)}</div><div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
-          <td class="py-2.5 px-2 text-slate-300">${esc(a.servico)}</td>
-          <td class="py-2.5 px-2 font-semibold text-white">${formatBRL(a.valor)}</td>
-          <td class="py-2.5 px-2 whitespace-nowrap">
-            <button onclick="cycleStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-neon-cyan text-neon-cyan">${a.status}</button>
-            <button onclick="openChecklist('${a.id}')" class="ml-1 px-2 py-1 rounded-full text-[11px] border border-amber-500/50 text-amber-300">Checklist</button>
-          </td>
-        </tr>`).join("");
-
-      const low = state.estoque.filter(i => i.nivel <= i.minimo);
-      document.getElementById("lowStockCount").textContent = low.length;
-      document.getElementById("sidebarLowStockList").innerHTML = low.length ? low.map(i => `<div class="flex justify-between"><span class="text-slate-200">${esc(i.produto)}</span><span class="font-bold text-amber-300">${i.nivel}%</span></div>`).join("") : `<div class="text-emerald-400">Tudo seguro!</div>`;
-
-      renderAdminCalendar();
-      renderClientesAndPackages();
-      renderServicesEditor();
-      renderReceiptsAndReat();
-      renderStockList();
-      renderFinanceSummary();
-      renderComissoes();
-      renderAiPanel();
-      renderSaasPanel();
-    }
-
-    function cycleStatus(id) {
-      const it = state.agendamentos.find(a => a.id === id); if (!it) return;
-      if (closedCashDays[it.data]) return showToast("Caixa deste dia já está fechado. Edição bloqueada.");
-      const order = ["Confirmado", "Ocupado", "Lavando", "Pronto"];
-      const prev = it.status;
-      it.status = order[(order.indexOf(it.status) + 1) % order.length];
-      if (it.status === "Pronto" && prev !== "Pronto") {
-        const srv = services.find(s => s.nome === it.servico);
-        if (srv && srv.receita) {
-          srv.receita.forEach(r => {
-            const st = state.estoque.find(e => e.id === r.id);
-            if (st) {
-              st.qtd = Math.max(0, Number((st.qtd - r.qtd).toFixed(2)));
-              st.nivel = Math.max(0, Math.round(st.nivel - r.qtd * 100));
-            }
-          });
-          showToast(`"${it.servico}" pronto! Estoque baixado automaticamente.`);
-        }
-      }
-      saveLocal();
-      renderAdminAll();
-      if (!document.getElementById("staffView").classList.contains("hidden")) renderStaff();
-    }
-
-    function renderAdminCalendar() {
-      const { year, month } = calState.admin;
-      const prefix = `${year}-${pad2(month + 1)}`;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const firstWeekday = new Date(year, month, 1).getDay();
-      document.getElementById("adminCalTitle").textContent = `${MONTH_NAMES[month]} ${year}`;
-      document.getElementById("adminMonthPicker").value = prefix;
-      const acg = document.getElementById("adminCalendarGrid");
-      acg.innerHTML = "<div></div>".repeat(firstWeekday);
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dStr = `${prefix}-${pad2(d)}`;
-        const cnt = state.agendamentos.filter(a => a.data === dStr).length;
-        const btn = document.createElement("button");
-        btn.className = `cal-day rounded-xl p-2 flex flex-col justify-between text-left ${dStr === adminSelectedDate ? 'selected' : ''} ${dStr === TODAY_STR ? 'today' : ''}`;
-        btn.onclick = () => { adminSelectedDate = dStr; renderAdminCalendar(); };
-        btn.innerHTML = `<span class="text-xs font-bold ${dStr === TODAY_STR ? 'text-neon-cyan' : 'text-white'}">${d}</span><span class="text-[10px] font-bold ${cnt > 0 ? 'text-neon-cyan' : 'text-slate-500'}">${cnt > 0 ? cnt + ' ag.' : '-'}</span>`;
-        acg.appendChild(btn);
-      }
-      const items = state.agendamentos.filter(a => a.data === adminSelectedDate);
-      document.getElementById("agendaSumDay").textContent = formatDateBR(adminSelectedDate);
-      document.getElementById("agendaSumBookings").textContent = items.length;
-      document.getElementById("agendaSumFin").textContent = `${formatBRL(items.filter(a=>a.pago).reduce((s,a)=>s+a.valor,0))} / ${formatBRL(state.despesas.filter(d=>d.data===adminSelectedDate).reduce((s,d)=>s+d.valor,0))}`;
-      document.getElementById("agendaSumList").innerHTML = items.length ? items.map(a => `<div class="rounded-lg bg-neon-bg border border-neon-border p-2 flex justify-between"><div><strong class="text-white">${a.hora}</strong> • ${esc(a.cliente)}</div><span class="text-neon-cyan font-semibold">${formatBRL(a.valor)}</span></div>`).join("") : `<div class="text-slate-500">Sem agendamentos.</div>`;
-    }
-
-    function renderClientesAndPackages() {
-      document.getElementById("clientPackagesList").innerHTML = state.clientes.map(c => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-white">${esc(c.nome)}</div>
-            <div class="text-slate-400">Saldo: <strong class="text-emerald-400">${c.pacoteSaldo || 0} lavagens</strong></div>
-          </div>
-          <button onclick="usePackage('${c.id}')" ${c.pacoteSaldo > 0 ? "" : "disabled"} class="px-2.5 py-1.5 rounded-lg font-bold ${c.pacoteSaldo > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">Abater 1 uso</button>
-        </div>`).join("");
-      document.getElementById("adminClientsTableBody").innerHTML = state.clientes.map(c => `
-        <tr>
-          <td class="py-2.5 px-2 font-semibold text-white">${esc(c.nome)}</td>
-          <td class="py-2.5 px-2 text-neon-cyan">${formatPhoneDisplay(c.telefone)}</td>
-          <td class="py-2.5 px-2 text-slate-300">${esc(c.veiculo)}</td>
-          <td class="py-2.5 px-2 font-bold text-emerald-400">${c.pacoteSaldo || 0} uso(s)</td>
-          <td class="py-2.5 px-2 text-slate-400">${formatDateBR(c.data_cadastro)}</td>
-        </tr>`).join("");
-    }
-    function openSellPackageModal() {
-      openModal("Vender Pacote de Lavagens", [
-        { id: "cli", label: "Cliente", value: state.clientes[0].nome, options: state.clientes.map(c => c.nome) },
-        { id: "qtd", label: "Quantidade de lavagens", type: "number", value: "4" }
-      ], v => {
-        const c = state.clientes.find(x => x.nome === v.cli);
-        if (c) c.pacoteSaldo = (c.pacoteSaldo || 0) + Number(v.qtd || 0);
-        saveLocal();
-        renderClientesAndPackages(); showToast(`Pacote adicionado para ${c.nome}!`);
-      });
-    }
-    function usePackage(id) {
-      const c = state.clientes.find(x => x.id === id);
-      if (!c || !c.pacoteSaldo) return;
-      c.pacoteSaldo -= 1;
-      saveLocal();
-      renderClientesAndPackages();
-      showToast(`1 uso abatido do pacote de ${c.nome}. Restam ${c.pacoteSaldo}.`);
-    }
-
-    function renderServicesEditor() {
-      document.getElementById("adminServicesEditorGrid").innerHTML = services.map((s, i) => `
-        <div class="neon-card rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-neon-cyan uppercase">Card #${i + 1}</span>
-            <button onclick="deleteService('${s.id}')" class="text-[11px] text-rose-400 hover:underline">Remover</button>
-          </div>
-          ${s.videoUrl ? `<video src="${esc(s.videoUrl)}" controls class="w-full h-32 object-cover rounded-xl border border-neon-border bg-black"></video>` : (s.fotoUrl ? `<img src="${esc(s.fotoUrl)}" class="w-full h-32 object-cover rounded-xl border border-neon-border" />` : `<div class="w-full h-20 rounded-xl border border-dashed border-neon-border flex items-center justify-center text-[11px] text-slate-500">Sem foto ou vídeo</div>`)}
-          <div class="space-y-2">
-            <input id="srv-nome-${s.id}" value="${esc(s.nome)}" placeholder="Nome do serviço" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
-            <textarea id="srv-desc-${s.id}" rows="2" placeholder="Descrição" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white">${esc(s.desc)}</textarea>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="srv-preco-${s.id}" type="number" step="0.01" value="${s.preco}" placeholder="Preço" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
-              <input id="srv-dur-${s.id}" value="${esc(s.duracao)}" placeholder="Duração" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white" />
-            </div>
-            <input id="srv-foto-${s.id}" value="${esc(s.fotoUrl || "")}" placeholder="URL da foto (ou anexe abaixo)" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
-            <input id="srv-video-${s.id}" value="${esc(s.videoUrl || "")}" placeholder="URL do vídeo MP4 (ou anexe abaixo)" class="w-full rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
-            <div class="flex flex-wrap gap-2">
-              <label class="cursor-pointer px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40">
-                Enviar Foto
-                <input type="file" accept="image/*" class="hidden" onchange="handleServiceMedia(event, '${s.id}', 'foto')" />
-              </label>
-              <label class="cursor-pointer px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                Enviar Vídeo
-                <input type="file" accept="video/*" class="hidden" onchange="handleServiceMedia(event, '${s.id}', 'video')" />
-              </label>
-            </div>
-          </div>
-          <button onclick="saveService('${s.id}')" class="w-full neon-btn py-2 rounded-xl text-xs">Salvar Card</button>
-        </div>`).join("");
-    }
-    function handleServiceMedia(e, id, type) {
-      const f = e.target.files && e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        const s = services.find(x => x.id === id); if (!s) return;
-        if (type === "foto") s.fotoUrl = r.result;
-        if (type === "video") s.videoUrl = r.result;
-        saveLocal();
-        renderServicesEditor();
-        renderClientServices();
-        showToast(`${type === "foto" ? "Foto" : "Vídeo"} anexado ao serviço "${s.nome}"!`);
-      };
-      r.readAsDataURL(f);
-    }
-    function saveService(id) {
-      const s = services.find(x => x.id === id); if (!s) return;
-      s.nome = document.getElementById(`srv-nome-${id}`).value.trim();
-      s.desc = document.getElementById(`srv-desc-${id}`).value.trim();
-      s.preco = Number(document.getElementById(`srv-preco-${id}`).value || 0);
-      s.duracao = document.getElementById(`srv-dur-${id}`).value.trim();
-      s.fotoUrl = document.getElementById(`srv-foto-${id}`).value.trim();
-      s.videoUrl = document.getElementById(`srv-video-${id}`).value.trim();
-      saveLocal();
-      renderServicesEditor();
-      renderClientServices();
-      showToast(`Serviço "${s.nome}" atualizado!`);
-    }
-    function deleteService(id) {
-      if (services.length <= 1) return showToast("Mantenha pelo menos 1 serviço cadastrado.");
-      services = services.filter(x => x.id !== id);
-      saveLocal();
-      renderServicesEditor();
-      renderClientServices();
-      showToast("Serviço removido.");
-    }
-    function openAddServiceModal() {
-      openModal("Novo Serviço", [
-        { id: "nome", label: "Nome do serviço", value: "" },
-        { id: "preco", label: "Preço (R$)", type: "number", value: "90" },
-        { id: "duracao", label: "Duração", value: "50 min" },
-        { id: "desc", label: "Descrição", value: "" }
-      ], vals => {
-        if (!vals.nome) return false;
-        services.push({ id: "srv-" + Date.now(), nome: vals.nome, preco: Number(vals.preco || 0), duracao: vals.duracao || "40 min", desc: vals.desc || "", fotoUrl: "", videoUrl: "", receita: [] });
-        saveLocal();
-        renderServicesEditor();
-        renderClientServices();
-        showToast(`Serviço "${vals.nome}" criado!`);
-      });
-    }
-
-    function renderReceiptsAndReat() {
-      const done = state.agendamentos.filter(a => a.status === "Pronto");
-      document.getElementById("receiptsTableBody").innerHTML = done.map(b => `<tr><td class="py-2 px-2 text-white">${esc(b.cliente)}</td><td class="py-2 px-2 text-slate-300">${esc(b.servico)}</td><td class="py-2 px-2 text-slate-400">${formatDateBR(b.data)} ${b.hora}</td><td class="py-2 px-2 font-bold text-neon-cyan">${formatBRL(b.valor)}</td><td class="py-2 px-2 text-right"><button onclick="sendReceiptWA('${b.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/40">WhatsApp</button></td></tr>`).join("");
-      document.getElementById("reactivationsTableBody").innerHTML = state.clientes.map(c => `<tr><td class="py-2 px-2 text-white">${esc(c.nome)}</td><td class="py-2 px-2 text-slate-300">${esc(c.veiculo)}</td><td class="py-2 px-2 text-slate-400">${c.ultimo_disparo ? formatDateBR(c.ultimo_disparo) : "Nunca"}</td><td class="py-2 px-2 text-right"><button onclick="sendReactWA('${c.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Reativar</button></td></tr>`).join("");
-    }
-    function sendReceiptWA(id) {
-      const b = state.agendamentos.find(x => x.id === id); if (!b) return;
-      const msg = RECEIPT_TEMPLATES[compIdx % 5](b); compIdx++;
-      document.getElementById("lastCompVariationBadge").textContent = `Próxima: #${(compIdx % 5) + 1}/5`;
-      window.open(`https://wa.me/55${normalizePhone(b.telefone)}?text=${encodeURIComponent(msg)}`, "_blank");
-    }
-    function sendReactWA(id) {
-      const c = state.clientes.find(x => x.id === id); if (!c) return;
-      c.ultimo_disparo = TODAY_STR;
-      saveLocal();
-      const msg = REACTIVATION_TEMPLATES[reatIdx % 5](c); reatIdx++;
-      document.getElementById("lastReatVariationBadge").textContent = `Próxima: #${(reatIdx % 5) + 1}/5`;
-      renderReceiptsAndReat();
-      window.open(`https://wa.me/55${normalizePhone(c.telefone)}?text=${encodeURIComponent(msg)}`, "_blank");
-    }
-
-    function renderStockList() {
-      document.getElementById("adminStockList").innerHTML = state.estoque.map(i => `
-        <div class="rounded-xl bg-neon-bg border ${i.nivel <= i.minimo ? 'border-amber-500/45' : 'border-neon-border'} p-3.5 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div>
-              <strong class="text-white text-sm">${esc(i.produto)}</strong>
-              <span class="ml-2 ${i.nivel <= i.minimo ? 'text-amber-300' : 'text-neon-cyan'} font-bold">${i.qtd} ${esc(i.unidade)} (${i.nivel}%)</span>
-              <span class="ml-2 text-slate-500 text-[11px]">Mín: ${i.minimo}%</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button onclick="adjustStock('${i.id}', -0.5)" class="px-2 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40 font-bold text-[11px]">-0.5</button>
-              <button onclick="adjustStock('${i.id}', 1)" class="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">+1</button>
-              <button onclick="openEditStockModal('${i.id}')" class="px-2.5 py-1 rounded bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40 font-bold text-[11px]">Editar</button>
-            </div>
-          </div>
-          <div class="w-full h-2 bg-neon-card rounded-full overflow-hidden"><div class="h-full ${i.nivel <= i.minimo ? 'bg-amber-400' : 'bg-neon-cyan'}" style="width:${Math.min(100, i.nivel)}%"></div></div>
-        </div>`).join("");
-    }
-    function adjustStock(id, delta) {
-      const i = state.estoque.find(x => x.id === id); if (!i) return;
-      i.qtd = Math.max(0, Number((i.qtd + delta).toFixed(2)));
-      i.nivel = Math.max(0, Math.min(100, Math.round(i.nivel + delta * 10)));
-      saveLocal();
-      renderAdminAll();
-      showToast(`Estoque de "${i.produto}" atualizado.`);
-    }
-    function openEditStockModal(id) {
-      const i = state.estoque.find(x => x.id === id); if (!i) return;
-      openModal(`Editar Produto — ${i.produto}`, [
-        { id: "produto", label: "Nome do Produto", value: i.produto },
-        { id: "qtd", label: "Quantidade", type: "number", value: i.qtd },
-        { id: "unidade", label: "Unidade (L, kg, un)", value: i.unidade },
-        { id: "nivel", label: "Nível atual (%)", type: "number", value: i.nivel },
-        { id: "minimo", label: "Alerta mínimo (%)", type: "number", value: i.minimo }
-      ], vals => {
-        i.produto = vals.produto || i.produto;
-        i.qtd = Number(vals.qtd || 0);
-        i.unidade = vals.unidade || i.unidade;
-        i.nivel = Math.max(0, Math.min(100, Number(vals.nivel || 0)));
-        i.minimo = Math.max(0, Math.min(100, Number(vals.minimo || 20)));
-        saveLocal();
-        renderAdminAll();
-        showToast("Produto atualizado!");
-      });
-    }
-    function openAddStockModal() {
-      openModal("Novo Produto no Estoque", [
-        { id: "produto", label: "Nome do Produto", value: "" },
-        { id: "qtd", label: "Quantidade inicial", type: "number", value: "5" },
-        { id: "unidade", label: "Unidade (L, kg, un)", value: "L" },
-        { id: "minimo", label: "Alerta mínimo (%)", type: "number", value: "20" }
-      ], vals => {
-        if (!vals.produto) return false;
-        state.estoque.push({ id: "e" + Date.now(), produto: vals.produto, qtd: Number(vals.qtd || 0), unidade: vals.unidade || "un", minimo: Number(vals.minimo || 20), nivel: 100 });
-        saveLocal();
-        renderAdminAll();
-        showToast(`Produto "${vals.produto}" adicionado!`);
-      });
-    }
-
-    function renderFinMiniCal() {
-      const { year, month } = calState.fin;
-      const prefix = `${year}-${pad2(month + 1)}`;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const firstWeekday = new Date(year, month, 1).getDay();
-      document.getElementById("finCalTitle").textContent = `${MONTH_NAMES[month].slice(0,3)}/${year}`;
-      document.getElementById("finMonthPicker").value = prefix;
-      const g = document.getElementById("finMiniCal");
-      g.innerHTML = "<div></div>".repeat(firstWeekday);
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dStr = `${prefix}-${pad2(d)}`;
-        const b = document.createElement("button");
-        b.style.minHeight = "30px";
-        b.className = `cal-day rounded-lg text-[11px] font-bold ${dStr === finSelectedDate ? 'selected text-neon-cyan' : 'text-slate-400'} ${dStr === TODAY_STR ? 'today' : ''}`;
-        b.textContent = d;
-        b.onclick = () => { finSelectedDate = dStr; renderFinanceSummary(); };
-        g.appendChild(b);
-      }
-    }
-    function renderFinanceSummary() {
-      renderFinMiniCal();
-      const dayEntries = state.agendamentos.filter(a => a.data === finSelectedDate);
-      const pagosDia = dayEntries.filter(a => a.pago);
-      const pix = pagosDia.filter(a => a.forma === "Pix").reduce((s,a)=>s+a.valor,0);
-      const din = pagosDia.filter(a => a.forma === "Dinheiro").reduce((s,a)=>s+a.valor,0);
-      const card = pagosDia.filter(a => a.forma === "Cartão").reduce((s,a)=>s+a.valor,0);
-      const despDiaList = state.despesas.filter(d => d.data === finSelectedDate);
-      const despDia = despDiaList.reduce((s,d)=>s+d.valor,0);
-      const netDia = (pix + din + card) - despDia;
-
-      document.getElementById("cashCloseDateLabel").textContent = formatDateBR(finSelectedDate);
-      document.getElementById("cashPix").textContent = formatBRL(pix);
-      document.getElementById("cashDin").textContent = formatBRL(din);
-      document.getElementById("cashCard").textContent = formatBRL(card);
-      document.getElementById("cashNet").textContent = formatBRL(netDia);
-
-      const closed = closedCashDays[finSelectedDate];
-      const badge = document.getElementById("cashCloseBadge");
-      const btn = document.getElementById("btnCloseCash");
-      const info = document.getElementById("cashClosedInfo");
-      document.getElementById("btnAddIncome").disabled = !!closed;
-      document.getElementById("btnAddExpense").disabled = !!closed;
-      if (closed) {
-        badge.textContent = "Caixa Fechado"; badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-        btn.disabled = true; btn.className = "px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-500 cursor-not-allowed";
-        info.textContent = `Fechado em ${closed.closedAt} por ${closed.by}`;
-      } else {
-        badge.textContent = "Caixa Aberto"; badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40";
-        btn.disabled = false; btn.className = "neon-btn px-4 py-2 rounded-xl text-xs";
-        info.textContent = "";
-      }
-
-      document.getElementById("finDayEntriesList").innerHTML = dayEntries.length ? dayEntries.map(a => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-2.5 flex items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-white">${esc(a.cliente)} • ${esc(a.servico)}</div>
-            <div class="text-slate-400 text-[11px]">${a.hora} • ${a.pago ? `<span class="text-emerald-400 font-semibold">Pago (${esc(a.forma)})</span>` : `<span class="text-amber-300 font-semibold">Pendente</span>`}</div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-neon-cyan">${formatBRL(a.valor)}</span>
-            ${!closed ? `<button onclick="openEditEntryModal('${a.id}')" class="px-2 py-1 rounded bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40 text-[10px] font-bold">Editar</button>` : ""}
-          </div>
-        </div>`).join("") : `<div class="text-slate-500">Nenhuma entrada neste dia.</div>`;
-
-      document.getElementById("finDayExpensesList").innerHTML = despDiaList.length ? despDiaList.map(d => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border p-2.5 flex items-center justify-between gap-2">
-          <div class="font-bold text-white">${esc(d.descricao)}</div>
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-rose-400">-${formatBRL(d.valor)}</span>
-            ${!closed ? `<button onclick="openEditExpenseModal('${d.id}')" class="px-2 py-1 rounded bg-neon-cyan/15 text-neon-cyan border border-neon-cyan/40 text-[10px] font-bold">Editar</button><button onclick="deleteExpense('${d.id}')" class="px-2 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/40 text-[10px] font-bold">✕</button>` : ""}
-          </div>
-        </div>`).join("") : `<div class="text-slate-500">Nenhuma despesa neste dia.</div>`;
-
-      const pagos = state.agendamentos.filter(a => a.pago);
-      const mPref = finSelectedDate.slice(0,7), yPref = finSelectedDate.slice(0,4);
-      const setCard = (id, inc, out) => {
-        const net = inc - out;
-        document.getElementById(`${id}In`).textContent = formatBRL(inc);
-        document.getElementById(`${id}Out`).textContent = formatBRL(out);
-        const el = document.getElementById(`${id}Net`); el.textContent = formatBRL(net); el.className = `font-extrabold ${net >= 0 ? 'text-neon-cyan' : 'text-[#ff4d6d]'}`;
-      };
-      document.getElementById("finDayLabel").textContent = `Dia (${formatDateBR(finSelectedDate)})`;
-      document.getElementById("finMonthLabel").textContent = `Mês (${mPref})`;
-      setCard("finDay", pix + din + card, despDia);
-      setCard("finMonth", pagos.filter(a=>a.data.startsWith(mPref)).reduce((s,a)=>s+a.valor,0), state.despesas.filter(d=>d.data.startsWith(mPref)).reduce((s,d)=>s+d.valor,0));
-      setCard("finYear", pagos.filter(a=>a.data.startsWith(yPref)).reduce((s,a)=>s+a.valor,0), state.despesas.filter(d=>d.data.startsWith(yPref)).reduce((s,d)=>s+d.valor,0));
-
-      const labels = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
-      const nets = labels.map((_,i) => {
-        const p = `${yPref}-${pad2(i+1)}`;
-        return pagos.filter(a=>a.data.startsWith(p)).reduce((s,a)=>s+a.valor,0) - state.despesas.filter(d=>d.data.startsWith(p)).reduce((s,d)=>s+d.valor,0);
-      });
-      const maxAbs = Math.max(300, ...nets.map(v=>Math.abs(v)));
-      document.getElementById("growthBarChart").innerHTML = labels.map((l,i) => {
-        const v = nets[i], h = Math.max(10, Math.round(Math.abs(v)/maxAbs*100));
-        return `<div class="flex-1 min-w-[28px] flex flex-col items-center justify-end h-full gap-1"><span class="text-[9px] font-bold ${v>=0?'text-neon-cyan':'text-[#ff4d6d]'}">${Math.round(v)}</span><div class="w-full max-w-[22px] rounded-t" style="height:${h}%; background:${v>=0?'var(--neon-cyan)':'#ff4d6d'}"></div><span class="text-[10px] text-slate-400">${l}</span></div>`;
-      }).join("");
-    }
-    function openEditEntryModal(id) {
-      if (closedCashDays[finSelectedDate]) return showToast("Caixa fechado.");
-      const a = state.agendamentos.find(x => x.id === id); if (!a) return;
-      openModal(`Editar Recebimento — ${a.cliente}`, [
-        { id: "valor", label: "Valor (R$)", type: "number", value: a.valor },
-        { id: "pago", label: "Status Pagamento", value: a.pago ? "Pago" : "Pendente", options: ["Pago", "Pendente"] },
-        { id: "forma", label: "Forma de Pagamento", value: a.forma || "Pix", options: ["Pix", "Dinheiro", "Cartão"] }
-      ], vals => {
-        a.valor = Number(vals.valor || 0);
-        a.pago = vals.pago === "Pago";
-        a.forma = a.pago ? vals.forma : "";
-        saveLocal();
-        renderAdminAll();
-        showToast("Lançamento atualizado!");
-      });
-    }
-    function openAddManualIncomeModal() {
-      if (closedCashDays[finSelectedDate]) return showToast("Caixa fechado.");
-      openModal("Nova Entrada Manual", [
-        { id: "cliente", label: "Cliente / Origem", value: "Venda avulsa" },
-        { id: "servico", label: "Descrição", value: "Produto / Serviço extra" },
-        { id: "valor", label: "Valor (R$)", type: "number", value: "" },
-        { id: "forma", label: "Forma", value: "Pix", options: ["Pix", "Dinheiro", "Cartão"] }
-      ], vals => {
-        const valor = Number(vals.valor || 0); if (!(valor > 0)) return false;
-        state.agendamentos.push({
-          id: "inc-" + Date.now(), data: finSelectedDate, hora: "12:00", clienteId: "", cliente: vals.cliente || "Avulso",
-          telefone: "", veiculo: "-", servico: vals.servico || "Extra", valor, status: "Pronto", pago: true, forma: vals.forma, funcionarioId: "f1", comissao: 0, checklist: null
-        });
-        saveLocal();
-        renderAdminAll();
-        showToast("Entrada adicionada!");
-      });
-    }
-    function openAddExpenseModal() {
-      if (closedCashDays[finSelectedDate]) return showToast("Caixa fechado.");
-      openModal("Nova Despesa", [
-        { id: "descricao", label: "Descrição", value: "" },
-        { id: "valor", label: "Valor (R$)", type: "number", value: "" }
-      ], vals => {
-        const valor = Number(vals.valor || 0); if (!vals.descricao || !(valor > 0)) return false;
-        state.despesas.push({ id: "d-" + Date.now(), data: finSelectedDate, descricao: vals.descricao, valor });
-        saveLocal();
-        renderAdminAll();
-        showToast("Despesa registrada!");
-      });
-    }
-    function openEditExpenseModal(id) {
-      if (closedCashDays[finSelectedDate]) return showToast("Caixa fechado.");
-      const d = state.despesas.find(x => x.id === id); if (!d) return;
-      openModal("Editar Despesa", [
-        { id: "descricao", label: "Descrição", value: d.descricao },
-        { id: "valor", label: "Valor (R$)", type: "number", value: d.valor }
-      ], vals => {
-        d.descricao = vals.descricao || d.descricao;
-        d.valor = Number(vals.valor || 0);
-        saveLocal();
-        renderAdminAll();
-        showToast("Despesa atualizada!");
-      });
-    }
-    function deleteExpense(id) {
-      if (closedCashDays[finSelectedDate]) return showToast("Caixa fechado.");
-      state.despesas = state.despesas.filter(x => x.id !== id);
-      saveLocal();
-      renderAdminAll();
-      showToast("Despesa removida.");
-    }
-    function closeCashDay() {
-      if (closedCashDays[finSelectedDate]) return;
-      closedCashDays[finSelectedDate] = { closedAt: nowStamp(), by: currentUser ? currentUser.nome : "Gestor" };
-      saveLocal();
-      renderFinanceSummary();
-      showToast(`Caixa do dia ${formatDateBR(finSelectedDate)} fechado!`);
-    }
-    function copyCashSummary() {
-      const pix = document.getElementById("cashPix").textContent;
-      const din = document.getElementById("cashDin").textContent;
-      const card = document.getElementById("cashCard").textContent;
-      const net = document.getElementById("cashNet").textContent;
-      const txt = `Resumo Caixa Auto Shine (${formatDateBR(finSelectedDate)})\nPix: ${pix}\nDinheiro: ${din}\nCartão: ${card}\nSaldo Líquido: ${net}`;
-      if (navigator.clipboard) navigator.clipboard.writeText(txt);
-      showToast("Resumo do caixa copiado!");
-    }
-
-    function renderComissoes() {
-      const box = document.getElementById("comissoesLista");
-      const periodo = (document.getElementById("comissaoPeriodoFilter") || {}).value || "todos";
-      const matchPeriodo = (dataStr) => {
-        if (periodo === "hoje") return dataStr === TODAY_STR;
-        if (periodo === "mes") return dataStr && dataStr.startsWith(TODAY_STR.slice(0,7));
-        return true;
-      };
-      const cards = equipe.map(p => {
-        const ganhoBase = soma(state.agendamentos.filter(a => a.pago && a.funcionarioId === p.user_id && matchPeriodo(a.data)), "comissao");
-        const ajList = ajustesManuais.filter(a => a.user_id === p.user_id && matchPeriodo(a.data));
-        const totalAj = ajList.reduce((s,a)=>s+(a.tipo==="desconto"?-a.valor:a.valor), 0);
-        const repList = repasses.filter(r => r.user_id === p.user_id && matchPeriodo(r.data));
-        const pago = soma(repList, "valor");
-        const saldo = (ganhoBase + totalAj) - pago;
-
-        const hist = [
-          ...repList.map(r => ({ data: r.data, label: r.tipo === "vale" ? "Vale" : "Pagamento", val: r.valor, cls: "text-amber-300" })),
-          ...ajList.map(a => ({ data: a.data, label: `Ajuste (${a.motivo})`, val: a.tipo === "desconto" ? -a.valor : a.valor, cls: a.tipo === "desconto" ? "text-rose-400" : "text-emerald-400" }))
-        ].sort((a,b) => (b.data || "").localeCompare(a.data || ""));
-
-        return `
-          <div class="neon-card rounded-2xl p-5 space-y-4 text-sm text-slate-300">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="font-bold text-white text-base">${esc(p.nome)}</div>
-                <div class="text-[11px] text-slate-400">Código de indicação: <strong class="text-neon-cyan">${esc(p.codigoIndicacao || ("FUNC-" + p.nome.split(" ")[0].toUpperCase()))}</strong></div>
-              </div>
-              <label class="text-xs text-slate-400">Comissão (%) <input type="number" min="0" max="100" value="${p.comissao_pct}" onchange="mudarPct('${p.user_id}', this.value)" class="w-16 rounded-lg bg-neon-bg border border-neon-border px-2 py-1 text-white ml-1 text-center"></label>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              <div class="rounded-lg bg-neon-bg border border-neon-border p-2.5"><div class="text-slate-400 text-[10px]">Gerado (c/ ajustes)</div><div class="font-bold text-white text-sm">${formatBRL(ganhoBase + totalAj)}</div></div>
-              <div class="rounded-lg bg-neon-bg border border-neon-border p-2.5"><div class="text-slate-400 text-[10px]">Já pago / Vales</div><div class="font-bold text-amber-300 text-sm">${formatBRL(pago)}</div></div>
-              <div class="rounded-lg bg-neon-bg border border-neon-cyan/40 p-2.5"><div class="text-neon-cyan text-[10px]">Saldo a receber</div><div class="font-extrabold text-neon-cyan text-sm">${formatBRL(saldo)}</div></div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="repassar('${p.user_id}','vale')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-neon-bg border border-neon-border text-white">Lançar vale</button>
-              <button onclick="repassar('${p.user_id}','pagamento')" class="neon-btn px-3 py-1.5 rounded-xl text-xs">Registrar pagamento</button>
-              <button onclick="openAjusteManualModal('${p.user_id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">Ajuste Manual / Desconto</button>
-            </div>
-            <div class="pt-3 border-t border-neon-border/70 space-y-1.5">
-              <div class="text-[11px] font-bold uppercase text-slate-400">Histórico (${hist.length})</div>
-              ${hist.length ? hist.map(h => `<div class="flex justify-between text-xs bg-neon-bg border border-neon-border/60 rounded-lg px-3 py-1.5"><span><strong class="text-slate-200">${formatDateBR(h.data)}</strong> — ${esc(h.label)}</span><span class="font-bold ${h.cls}">${formatBRL(h.val)}</span></div>`).join("") : `<div class="text-xs text-slate-500">Sem lançamentos no período.</div>`}
-            </div>
-          </div>`;
-      }).join("");
-      box.innerHTML = cards;
-    }
-    function mudarPct(uid, v) {
-      const p = equipe.find(x => x.user_id === uid); if (!p) return;
-      const ant = p.comissao_pct;
-      p.comissao_pct = Math.max(0, Math.min(100, Number(v || 0)));
-      auditLog.unshift({ dataHora: nowStamp(), autor: currentUser ? currentUser.nome : "Gestor", alvo: `${p.nome} (% Comissão)`, anterior: `${ant}%`, novo: `${p.comissao_pct}%`, motivo: "Edição de percentual" });
-      saveLocal();
-      renderSaasPanel(); showToast("Comissão atualizada e auditada.");
-    }
-    function repassar(uid, tipo) {
-      openModal(tipo === "vale" ? "Lançar vale" : "Registrar pagamento", [{ id: "v", label: "Valor (R$)", type: "number", value: "" }], vals => {
-        const valor = Number(String(vals.v).replace(",", ".")); if (!(valor > 0)) { showToast("Informe um valor válido."); return false; }
-        repasses.push({ id: "r" + Date.now(), user_id: uid, tipo, valor, data: TODAY_STR });
-        saveLocal();
-        renderComissoes(); showToast("Lançamento registrado!");
-      });
-    }
-    function openAjusteManualModal(uid) {
-      const p = equipe.find(x => x.user_id === uid);
-      openModal(`Ajuste Manual — ${p.nome}`, [
-        { id: "tipo", label: "Tipo", value: "Desconto", options: ["Desconto", "Acréscimo / Bônus"] },
-        { id: "valor", label: "Valor (R$)", type: "number", value: "" },
-        { id: "motivo", label: "Motivo", value: "Erro no sistema / desconto não aplicado" }
-      ], vals => {
-        const valor = Number(String(vals.valor).replace(",", ".")); if (!(valor > 0) || !vals.motivo) return false;
-        const tipo = vals.tipo === "Desconto" ? "desconto" : "acrescimo";
-        ajustesManuais.push({ id: "aj" + Date.now(), user_id: uid, tipo, valor, motivo: vals.motivo, data: TODAY_STR });
-        auditLog.unshift({ dataHora: nowStamp(), autor: currentUser ? currentUser.nome : "Gestor", alvo: `${p.nome} (Comissão)`, anterior: "—", novo: `${tipo === "desconto" ? "-" : "+"}${formatBRL(valor)}`, motivo: vals.motivo });
-        saveLocal();
-        renderComissoes(); renderSaasPanel(); showToast("Ajuste manual gravado no Log de Auditoria!");
-      });
-    }
-    function openAddStaffModal() {
-      openModal("Novo Funcionário", [{ id: "nome", label: "Nome", value: "" }, { id: "pct", label: "Comissão (%)", type: "number", value: "30" }], vals => {
-        if (!vals.nome) return false;
-        const cod = "FUNC-" + vals.nome.split(" ")[0].toUpperCase().replace(/[^A-Z0-9]/g, "");
-        equipe.push({ user_id: "f" + Date.now(), nome: vals.nome, role: "funcionario", comissao_pct: Number(vals.pct || 0), codigoIndicacao: cod });
-        saveLocal();
-        renderAdminAll(); showToast(`Box criado para ${vals.nome}!`);
-      });
-    }
-
-    // =========================================================
-    // AGENTES DE IA & INTEGRAÇÕES
-    // =========================================================
-    function saveAiIntegration() {
-      aiConfig = {
-        provider: document.getElementById("aiProvider").value,
-        apiKey: document.getElementById("aiApiKey").value.trim(),
-        temperature: Number(document.getElementById("aiTemp").value || 0.7)
-      };
-      saveLocal();
-      document.getElementById("aiStatusBadge").textContent = `${aiConfig.provider.toUpperCase()} salvo`;
-      showToast(`Conexão ${aiConfig.provider.toUpperCase()} salva com sucesso!`);
-    }
-    function createAiAgent(e) {
-      e.preventDefault();
-      aiAgents.unshift({
-        id: "ai-" + Date.now(),
-        nome: document.getElementById("agentName").value.trim(),
-        gatilho: document.getElementById("agentTrigger").value,
-        prompt: document.getElementById("agentPrompt").value.trim(),
-        ativo: true
-      });
-      e.target.reset();
-      saveLocal();
-      renderAiPanel();
-      showToast("Agente de IA criado!");
-    }
-    function toggleAiAgent(id) {
-      const ag = aiAgents.find(a => a.id === id);
-      if (ag) ag.ativo = !ag.ativo;
-      saveLocal();
-      renderAiPanel();
-    }
-    function simulateAiMessage() {
-      const active = aiAgents.filter(a => a.ativo);
-      const base = active[Math.floor(Math.random() * (active.length || 1))] || aiAgents[0];
-      const cliente = document.getElementById("simCliente").value || "Cliente";
-      const veiculo = document.getElementById("simVeiculo").value || "Veículo";
-      const servico = document.getElementById("simServico").value || "Lavagem";
-      const valor = document.getElementById("simValor").value || "R$ 80,00";
-      const variants = [
-        base.prompt,
-        `Olá ${cliente}! Seu ${veiculo} já está pronto (${servico} • ${valor}). Quer agendar o retorno?`,
-        `${cliente}, vimos que o ${veiculo} merece atenção especial! Temos horários livres para ${servico}.`
-      ];
-      const chosen = variants[Math.floor(Math.random() * variants.length)]
-        .replaceAll("{cliente}", cliente)
-        .replaceAll("{veiculo}", veiculo)
-        .replaceAll("{servico}", servico)
-        .replaceAll("{valor}", valor);
-      document.getElementById("aiSimOutput").textContent = `[${aiConfig.provider.toUpperCase()} • ${base.nome}] ${chosen}`;
-    }
-    function renderAiPanel() {
-      const pEl = document.getElementById("aiProvider");
-      if (pEl) pEl.value = aiConfig.provider;
-      const tEl = document.getElementById("aiTemp");
-      if (tEl) tEl.value = aiConfig.temperature;
-      const list = document.getElementById("aiAgentsList");
-      if (!list) return;
-      list.innerHTML = aiAgents.map(a => `
-        <div class="neon-card rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <strong class="text-white text-sm">${esc(a.nome)}</strong>
-            <button onclick="toggleAiAgent('${a.id}')" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${a.ativo ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400'}">${a.ativo ? 'Ativo' : 'Pausado'}</button>
-          </div>
-          <div class="text-[11px] text-neon-cyan">Gatilho: ${esc(a.gatilho)}</div>
-          <p class="text-xs text-slate-300">${esc(a.prompt)}</p>
-        </div>
-      `).join("");
-    }
-
-    // DONO DO SAAS
-    function renderSaasPanel() {
-      document.getElementById("saasPctInput").value = saasPct;
-      document.getElementById("saasPctLabel").textContent = `${saasPct}%`;
-
-      const ativos = saasTenants.filter(t => t.status === "ativo");
-      const mrr = ativos.reduce((s,t)=>s+t.mensalidade, 0);
-      document.getElementById("saasMrrValue").textContent = formatBRL(mrr);
-      document.getElementById("saasMrrSub").textContent = `${ativos.length} de ${saasTenants.length} lojas ativas`;
-
-      document.getElementById("saasTenantsBody").innerHTML = saasTenants.map(t => {
-        const cls = t.status === "ativo" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : t.status === "pendente" ? "bg-amber-500/20 text-amber-300 border-amber-500/40" : "bg-rose-500/20 text-rose-300 border-rose-500/40";
-        return `<tr>
-          <td class="py-2.5 px-2 font-bold text-white">${esc(t.nome)}</td>
-          <td class="py-2.5 px-2 text-slate-300">${formatBRL(t.mensalidade)}</td>
-          <td class="py-2.5 px-2 text-slate-400">${formatDateBR(t.vencimento)}</td>
-          <td class="py-2.5 px-2"><input type="number" min="0" max="100" value="${t.pct}" onchange="changeTenantPct('${t.id}', this.value)" class="w-16 rounded-lg bg-neon-bg border border-neon-border px-2 py-1 text-white text-center text-xs"> %</td>
-          <td class="py-2.5 px-2"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${cls}">${t.status}</span></td>
-        </tr>`;
-      }).join("");
-
-      document.getElementById("saasAjustesLista").innerHTML = saasAjustes.map(a => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 flex justify-between gap-2">
-          <div><strong class="text-white">${esc(a.alvo)}</strong> • <span class="font-bold ${a.tipo==='desconto'?'text-rose-400':'text-emerald-400'}">${a.tipo==='desconto'?'-':'+'}${formatBRL(a.valor)}</span><div class="text-slate-400 text-[11px]">${esc(a.motivo)}</div></div>
-          <span class="text-slate-500 text-[11px]">${formatDateBR(a.data)}</span>
-        </div>`).join("");
-
-      document.getElementById("auditLogBody").innerHTML = auditLog.map(l => `
-        <tr>
-          <td class="py-2 px-2 text-slate-400 whitespace-nowrap">${esc(l.dataHora)}</td>
-          <td class="py-2 px-2 text-neon-cyan font-semibold">${esc(l.autor)}</td>
-          <td class="py-2 px-2 text-white">${esc(l.alvo)}</td>
-          <td class="py-2 px-2 text-slate-300">${esc(l.anterior)} → <strong class="text-white">${esc(l.novo)}</strong></td>
-          <td class="py-2 px-2 text-slate-400">${esc(l.motivo)}</td>
-        </tr>`).join("");
-    }
-    function saveSaasPct() {
-      const ant = saasPct;
-      saasPct = Math.max(0, Math.min(100, Number(document.getElementById("saasPctInput").value || 0)));
-      auditLog.unshift({ dataHora: nowStamp(), autor: currentUser ? currentUser.nome : "Admin SaaS", alvo: "SaaS • % Repasse Padrão", anterior: `${ant}%`, novo: `${saasPct}%`, motivo: "Atualização manual da % SaaS" });
-      saveLocal();
-      renderSaasPanel(); showToast(`% SaaS salva em ${saasPct}%!`);
-    }
-    function changeTenantPct(id, val) {
-      const t = saasTenants.find(x => x.id === id); if (!t) return;
-      const ant = t.pct;
-      t.pct = Math.max(0, Math.min(100, Number(val || 0)));
-      auditLog.unshift({ dataHora: nowStamp(), autor: currentUser ? currentUser.nome : "Admin SaaS", alvo: `${t.nome} (% Loja)`, anterior: `${ant}%`, novo: `${t.pct}%`, motivo: "Alteração de % por tenant" });
-      saveLocal();
-      renderSaasPanel(); showToast(`% da loja ${t.nome} atualizada!`);
-    }
-    function openSaasAjusteModal() {
-      const alvos = saasTenants.map(t => `${t.nome} • Assinatura`).concat(equipe.map(p => `${p.nome} (Comissão)`));
-      openModal("Ajuste / Desconto SaaS", [
-        { id: "alvo", label: "Alvo", value: alvos[0], options: alvos },
-        { id: "tipo", label: "Tipo", value: "Desconto", options: ["Desconto", "Crédito / Acréscimo"] },
-        { id: "valor", label: "Valor (R$)", type: "number", value: "" },
-        { id: "motivo", label: "Motivo", value: "Compensação de desconto" }
-      ], vals => {
-        const valor = Number(String(vals.valor).replace(",", ".")); if (!(valor > 0) || !vals.motivo) return false;
-        const tipo = vals.tipo === "Desconto" ? "desconto" : "credito";
-        saasAjustes.unshift({ id: "sa" + Date.now(), alvo: vals.alvo, tipo, valor, motivo: vals.motivo, data: TODAY_STR });
-        auditLog.unshift({ dataHora: nowStamp(), autor: currentUser ? currentUser.nome : "Admin SaaS", alvo: vals.alvo, anterior: "—", novo: `${tipo === "desconto" ? "-" : "+"}${formatBRL(valor)}`, motivo: vals.motivo });
-        saveLocal();
-        renderSaasPanel(); showToast("Ajuste SaaS registrado e auditado!");
-      });
-    }
-
-    // =========================================================
-    // PORTAL EXCLUSIVO DO FUNCIONÁRIO
-    // =========================================================
-    function switchStaffTab(tab) {
-      ["agenda", "ganhos", "indicacao"].forEach(t => {
-        document.getElementById("staffTab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
-        document.getElementById("staffTabBtn" + t.charAt(0).toUpperCase() + t.slice(1)).className = t === tab
-          ? "px-4 py-2 rounded-xl text-xs font-bold bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/50"
-          : "px-4 py-2 rounded-xl text-xs font-bold bg-neon-card text-slate-300 border border-neon-border";
-      });
-    }
-    function renderStaff() {
-      if (!currentUser) return;
-      document.getElementById("staffLoggedName").textContent = currentUser.nome;
-      const uid = currentUser.staffId || "f1";
-      const me = equipe.find(x => x.user_id === uid) || equipe[0];
-      const dateFilter = document.getElementById("staffDateFilter").value;
-
-      const items = state.agendamentos.filter(a => a.funcionarioId === uid && (!dateFilter || a.data === dateFilter));
-      document.getElementById("staffQueueBody").innerHTML = items.length ? items.map(a => `
-        <tr>
-          <td class="py-2.5 px-2 font-bold text-neon-cyan">${formatDateBR(a.data)} ${a.hora}</td>
-          <td class="py-2.5 px-2 text-white">${esc(a.cliente)}<div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
-          <td class="py-2.5 px-2 text-slate-300">${esc(a.servico)}</td>
-          <td class="py-2.5 px-2 font-bold text-emerald-400">${formatBRL(a.comissao)}</td>
-          <td class="py-2.5 px-2 whitespace-nowrap">
-            <button onclick="cycleStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-neon-cyan text-neon-cyan">${a.status}</button>
-            <button onclick="openChecklist('${a.id}')" class="ml-1 px-2.5 py-1 rounded-full text-[11px] border border-amber-500/50 text-amber-300">Checklist</button>
-          </td>
-        </tr>`).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum atendimento encontrado para este filtro.</td></tr>`;
-
-      const ganho = soma(state.agendamentos.filter(a => a.pago && a.funcionarioId === uid), "comissao");
-      const ajList = ajustesManuais.filter(a => a.user_id === uid);
-      const aj = ajList.reduce((s,a)=>s+(a.tipo==="desconto"?-a.valor:a.valor), 0);
-      const repList = repasses.filter(r => r.user_id === uid);
-      const pago = soma(repList, "valor");
-      const saldo = (ganho + aj) - pago;
-
-      document.getElementById("staffStatsGrid").innerHTML = `
-        <div class="neon-card rounded-xl p-3.5"><div class="text-[11px] text-slate-400">Comissões Geradas</div><div class="text-lg font-extrabold text-white mt-1">${formatBRL(ganho)}</div></div>
-        <div class="neon-card rounded-xl p-3.5"><div class="text-[11px] text-slate-400">Ajustes Manuais</div><div class="text-lg font-extrabold ${aj < 0 ? 'text-rose-400' : 'text-emerald-400'} mt-1">${formatBRL(aj)}</div></div>
-        <div class="neon-card rounded-xl p-3.5"><div class="text-[11px] text-slate-400">Vales / Recebido</div><div class="text-lg font-extrabold text-amber-300 mt-1">${formatBRL(pago)}</div></div>
-        <div class="neon-card rounded-xl p-3.5 border border-neon-cyan/40"><div class="text-[11px] text-neon-cyan">Saldo a Receber</div><div class="text-lg font-extrabold text-neon-cyan mt-1">${formatBRL(saldo)}</div></div>
-      `;
-
-      const hist = [
-        ...repList.map(r => ({ data: r.data, label: r.tipo === "vale" ? "Vale" : "Pagamento", val: r.valor, cls: "text-amber-300" })),
-        ...ajList.map(a => ({ data: a.data, label: `Ajuste (${a.motivo})`, val: a.tipo === "desconto" ? -a.valor : a.valor, cls: a.tipo === "desconto" ? "text-rose-400" : "text-emerald-400" }))
-      ].sort((a,b) => (b.data || "").localeCompare(a.data || ""));
-      document.getElementById("staffHistoryList").innerHTML = hist.length ? hist.map(h => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 flex justify-between">
-          <span><strong class="text-white">${formatDateBR(h.data)}</strong> — ${esc(h.label)}</span>
-          <span class="font-bold ${h.cls}">${formatBRL(h.val)}</span>
-        </div>`).join("") : `<div class="text-slate-500">Sem lançamentos no histórico.</div>`;
-
-      const myCode = me.codigoIndicacao || "FUNC-LUCAS";
-      document.getElementById("staffReferralCode").textContent = myCode;
-      const refs = state.agendamentos.filter(a => (a.indicacao || "").toUpperCase() === myCode.toUpperCase());
-      document.getElementById("staffReferralsList").innerHTML = refs.length ? refs.map(r => `
-        <div class="rounded-xl bg-neon-bg border border-neon-border px-3 py-2 flex justify-between items-center">
-          <div><strong class="text-white">${esc(r.cliente)}</strong> — ${esc(r.servico)} (${formatDateBR(r.data)})</div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.pago ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${r.pago ? 'Bônus liberado' : 'Aguardando pagamento'}</span>
-        </div>`).join("") : `<div class="text-slate-500">Nenhuma indicação registrada ainda.</div>`;
-    }
-    function copyStaffReferralCode() {
-      const code = document.getElementById("staffReferralCode").textContent;
-      if (navigator.clipboard) navigator.clipboard.writeText(code);
-      showToast(`Código ${code} copiado!`);
-    }
-
-    function openChecklist(id) {
-      checklistTargetId = id;
-      const a = state.agendamentos.find(x => x.id === id); if (!a) return;
-      if (!a.checklist) a.checklist = { riscos: false, amassados: false, objetos: false, obs: "", fotos: [] };
-      document.getElementById("chkTitle").textContent = `Checklist — ${a.veiculo} (${a.cliente})`;
-      document.getElementById("chkRiscos").checked = !!a.checklist.riscos;
-      document.getElementById("chkAmassados").checked = !!a.checklist.amassados;
-      document.getElementById("chkObjetos").checked = !!a.checklist.objetos;
-      document.getElementById("chkObs").value = a.checklist.obs || "";
-      renderChecklistPhotos(a.checklist.fotos);
-      document.getElementById("checklistModal").classList.remove("hidden");
-    }
-    function handleChecklistPhoto(e) {
-      const a = state.agendamentos.find(x => x.id === checklistTargetId); if (!a) return;
-      if (a.checklist.fotos.length >= 2) return showToast("Limite de 2 fotos por checklist.");
-      const f = e.target.files && e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => { a.checklist.fotos.push(r.result); renderChecklistPhotos(a.checklist.fotos); };
-      r.readAsDataURL(f);
-    }
-    function renderChecklistPhotos(fotos) {
-      document.getElementById("chkPhotoCount").textContent = `${fotos.length}/2`;
-      document.getElementById("chkPhotosPreview").innerHTML = fotos.map(src => `<img src="${src}" class="w-16 h-16 rounded-lg object-cover border border-neon-border" />`).join("");
-    }
-    function saveChecklist() {
-      const a = state.agendamentos.find(x => x.id === checklistTargetId); if (!a) return;
-      a.checklist.riscos = document.getElementById("chkRiscos").checked;
-      a.checklist.amassados = document.getElementById("chkAmassados").checked;
-      a.checklist.objetos = document.getElementById("chkObjetos").checked;
-      a.checklist.obs = document.getElementById("chkObs").value.trim();
-      saveLocal();
-      document.getElementById("checklistModal").classList.add("hidden");
-      showToast("Checklist de entrada salvo!");
-    }
-
-    function openModal(title, fields, onSave) {
-      const cls = "w-full rounded-xl bg-neon-bg border border-neon-border px-3 py-2 text-sm text-white focus:border-neon-cyan focus:outline-none";
-      document.getElementById("editModalTitle").textContent = title;
-      document.getElementById("editModalFields").innerHTML = fields.map(f => `
-        <div><label class="text-xs font-semibold text-slate-300 block mb-1">${f.label}</label>
-        ${f.options
-          ? `<select id="em-${f.id}" class="${cls}">${f.options.map(o => `<option ${o === f.value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-          : `<input id="em-${f.id}" type="${f.type || "text"}" ${f.type === "number" ? 'step="0.01"' : ""} value="${esc(f.value)}" class="${cls}" />`}</div>`).join("");
-      window._modalSave = () => {
-        const vals = {};
-        fields.forEach(f => vals[f.id] = document.getElementById("em-" + f.id).value.trim());
-        if (onSave(vals) === false) return;
-        closeModal();
-      };
-      document.getElementById("editModal").classList.remove("hidden");
-    }
-    function closeModal() { document.getElementById("editModal").classList.add("hidden"); }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      updateClientViewState();
-    });
-  </script>
-</body>
-</html>
+                  <th class="py-2.5 px-2">Saldo
