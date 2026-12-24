@@ -43,6 +43,11 @@
       }
     };
 
+    // URL exata da página atual (suporta subpasta /lava-jato/ no GitHub Pages)
+    function getRedirectUrl() {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+
     // =========================================================
     // PWA EM ARQUIVO ÚNICO (Manifest + Ícone SVG dinâmicos)
     // =========================================================
@@ -92,7 +97,7 @@
     })();
 
     // =========================================================
-    // PASSO 3 — Cliente único Supabase + Toast de erro real
+    // Cliente único Supabase + Toast de erro real
     // =========================================================
     if (!window.supabase || typeof window.supabase.createClient !== "function") {
       console.error("SDK do Supabase não carregou. Verifique o <script> CDN.");
@@ -119,7 +124,7 @@
         : "fixed bottom-5 right-5 z-[140] max-w-md rounded-xl bg-neon-card border border-neon-cyan/60 px-4 py-3 text-sm text-white shadow-[0_0_24px_rgba(0,212,255,0.28)]";
       el.classList.remove("hidden");
       clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => el.classList.add("hidden"), 4500);
+      showToast._timer = setTimeout(() => el.classList.add("hidden"), 5000);
     }
   </script>
 
@@ -775,11 +780,29 @@
   </div>
 
   <!-- =========================================================
-       SCRIPTS PRINCIPAIS (AUTH + ROTAS + ABAS)
+       SCRIPTS PRINCIPAIS (AUTH + ROTAS + ABAS + TRATAMENTO HASH)
        ========================================================= -->
   <script>
     let currentUser = null;
     let currentProfile = null;
+
+    function consumeAuthHashError() {
+      const rawHash = window.location.hash || "";
+      if (!rawHash.includes("error=")) return false;
+
+      const params = new URLSearchParams(rawHash.replace(/^#/, ""));
+      const code = params.get("error_code");
+      const desc = (params.get("error_description") || "Link de confirmação inválido.").replace(/\+/g, " ");
+
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+
+      if (code === "otp_expired") {
+        showToast("Link expirado ou já utilizado. Cadastre-se novamente ou faça login para continuar.", true);
+      } else {
+        showToast(desc, true);
+      }
+      return true;
+    }
 
     function showView(viewId) {
       const views = ["clientView", "loginView", "adminView"];
@@ -872,7 +895,7 @@
         .from(CONFIG.supabase.profilesTable)
         .select("id, tenant_id, role, full_name, phone, vehicle, plate, referral_code")
         .eq("id", userId)
-        .single();
+        .maybeSingle();
       if (error) throw error;
       return data;
     }
@@ -888,7 +911,22 @@
       }
 
       currentUser = session.user;
-      currentProfile = await fetchCurrentProfile(session.user.id);
+      const meta = session.user.user_metadata || {};
+      let profile = await fetchCurrentProfile(session.user.id);
+
+      if (!profile) {
+        profile = {
+          id: session.user.id,
+          tenant_id: meta.tenant_id || CONFIG.tenantId,
+          role: meta.role || "cliente",
+          full_name: meta.full_name || "Cliente",
+          phone: meta.phone || "",
+          vehicle: meta.vehicle || "",
+          plate: meta.plate || "",
+          referral_code: "AUTO-VIP"
+        };
+      }
+      currentProfile = profile;
 
       const welcomeEl = document.getElementById("portalWelcomeName");
       const nameEl = document.getElementById("portalClientName");
@@ -934,6 +972,7 @@
           email,
           password,
           options: {
+            emailRedirectTo: getRedirectUrl(),
             data: {
               tenant_id: CONFIG.tenantId,
               role: "cliente",
@@ -989,7 +1028,8 @@
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const profile = await fetchCurrentProfile(data.user.id);
-        if (!["funcionario", "dono", "saas_owner"].includes(profile.role)) {
+        const role = profile?.role || data.user.user_metadata?.role || "cliente";
+        if (!["funcionario", "dono", "saas_owner"].includes(role)) {
           await sb.auth.signOut();
           throw new Error("Este usuário não tem permissão para o Acesso Restrito.");
         }
@@ -1015,7 +1055,10 @@
         const { data, error } = await sb.auth.signUp({
           email,
           password,
-          options: { data: { tenant_id: CONFIG.tenantId, role, full_name } }
+          options: {
+            emailRedirectTo: getRedirectUrl(),
+            data: { tenant_id: CONFIG.tenantId, role, full_name }
+          }
         });
         if (error) throw error;
         if (!data.session) {
@@ -1076,7 +1119,8 @@
       hydrateSessionAndRoute(session).catch(err => showToast(err.message, true));
     });
 
-    // Inicialização imediata
+    // Inicialização imediata (limpa erros de hash antes de ler a sessão)
+    consumeAuthHashError();
     sb.auth.getSession().then(({ data }) => {
       if (data?.session) {
         hydrateSessionAndRoute(data.session).catch(err => showToast(err.message, true));
