@@ -2,13 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#050b18" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Auto Shine" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>Auto Shine • Lava Jato (v2)</title>
+  <title>Auto Shine • Lava Jato</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,12 +26,20 @@
     // =========================================================
     // CONFIG — Identidade, cores e Supabase
     // =========================================================
+    function lojaDoLink() {
+      const valida = v => /^[a-z0-9-]{3,30}$/.test(v || "") ? v : null;
+      const doLink = valida(new URLSearchParams(location.search).get("loja"));
+      try {
+        if (doLink) localStorage.setItem("loja", doLink); // o app instalado abre na mesma empresa
+        return doLink || valida(localStorage.getItem("loja")) || "autoshine";
+      } catch { return doLink || "autoshine"; }
+    }
     const CONFIG = {
-      tenantId: "autoshine",
+      tenantId: lojaDoLink(), // empresa: vem do link (?loja=codigo). Sem código, é a autoshine
       businessName: "AUTO SHINE",
       businessSubtitle: "LAVA JATO",
       pageTitle: "Auto Shine • Lava Jato",
-      supportWhatsApp: "5567999998888",
+      supportWhatsApp: "5567999998888", // TROQUE pelo seu WhatsApp: 55 + DDD + número
       supabase: {
         url: "https://bzxerlrboxnweedrriyw.supabase.co",
         anonKey: "sb_publishable_c0L3YHVEZoVI5yXzAC6q2g_PJPh83DW",
@@ -45,56 +56,19 @@
 
     // URL exata da página atual (suporta subpasta /lava-jato/ no GitHub Pages)
     function getRedirectUrl() {
-      return `${window.location.origin}${window.location.pathname}`;
+      return `${window.location.origin}${window.location.pathname}` + (CONFIG.tenantId === "autoshine" ? "" : `?loja=${CONFIG.tenantId}`);
     }
 
     // =========================================================
-    // PWA EM ARQUIVO ÚNICO (Manifest + Ícone SVG dinâmicos)
+    // INSTALAÇÃO DO APP (o manifest e os ícones são arquivos ao lado deste)
     // =========================================================
-    (function setupDynamicPWA() {
-      const svgIcon = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-          <rect width="512" height="512" rx="110" fill="#050b18"/>
-          <rect x="24" y="24" width="464" height="464" rx="92" fill="#0b162c" stroke="#00d4ff" stroke-width="16"/>
-          <path d="M112 280l42-104c8-20 28-34 50-34h104c22 0 42 14 50 34l42 104M96 280h320M112 280v72a20 20 0 0020 20h28a20 20 0 0020-20v-20h152v20a20 20 0 0020 20h28a20 20 0 0020-20v-72" fill="none" stroke="#00d4ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="176" cy="316" r="18" fill="#00d4ff"/>
-          <circle cx="336" cy="316" r="18" fill="#00d4ff"/>
-          <text x="256" y="438" font-family="Inter, Arial, sans-serif" font-size="48" font-weight="800" fill="#e6f1ff" text-anchor="middle" letter-spacing="4">AUTO SHINE</text>
-        </svg>
-      `.trim();
-      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
-
-      const appleLink = document.createElement("link");
-      appleLink.rel = "apple-touch-icon";
-      appleLink.href = iconUrl;
-      document.head.appendChild(appleLink);
-
-      const favLink = document.createElement("link");
-      favLink.rel = "icon";
-      favLink.type = "image/svg+xml";
-      favLink.href = iconUrl;
-      document.head.appendChild(favLink);
-
-      const manifest = {
-        name: "Auto Shine • Lava Jato",
-        short_name: "Auto Shine",
-        description: "Portal de agendamentos e painel de gestão do Auto Shine Lava Jato.",
-        start_url: "./",
-        display: "standalone",
-        background_color: "#050b18",
-        theme_color: "#050b18",
-        orientation: "portrait-primary",
-        icons: [
-          { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
-          { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
-        ]
-      };
-      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-      const manifestLink = document.createElement("link");
-      manifestLink.rel = "manifest";
-      manifestLink.href = URL.createObjectURL(manifestBlob);
-      document.head.appendChild(manifestLink);
-    })();
+    let installPromptEvent = null;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPromptEvent = e; });
+    window.addEventListener("appinstalled", () => {
+      installPromptEvent = null;
+      document.getElementById("installAppHeaderBtn")?.classList.add("hidden");
+      showToast("App instalado!");
+    });
 
     // =========================================================
     // Cliente único Supabase + Toast de erro real
@@ -250,6 +224,51 @@
   <!-- TOAST / NOTIFICAÇÃO -->
   <div id="toast" class="fixed bottom-5 right-5 z-[140] hidden max-w-md rounded-xl bg-neon-card border border-neon-cyan/60 px-4 py-3 text-sm text-white shadow-[0_0_24px_rgba(0,212,255,0.28)]"></div>
 
+  <!-- NOVA SENHA (aberta pelo link do e-mail de recuperação) -->
+  <div id="newPassModal" class="hidden fixed inset-0 z-[130] bg-black/80 flex items-center justify-center p-4">
+    <form id="newPassForm" class="w-full max-w-sm neon-card rounded-2xl p-6 space-y-4">
+      <h3 class="text-lg font-bold text-white">Criar nova senha</h3>
+      <input type="password" id="newPassInput" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres" class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+      <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Salvar nova senha</button>
+    </form>
+  </div>
+
+  <!-- JANELA DE FORMULÁRIO (usada por todas as telas de gestão) -->
+  <div id="formModal" class="hidden fixed inset-0 z-[120] bg-black/80 flex items-center justify-center p-4">
+    <form id="formModalForm" role="dialog" aria-modal="true" aria-labelledby="formModalTitulo" class="w-full max-w-lg max-h-[90vh] overflow-y-auto neon-card rounded-2xl p-6 space-y-4">
+      <h3 id="formModalTitulo" class="text-lg font-bold text-white"></h3>
+      <p id="formModalAviso" class="text-xs text-slate-400"></p>
+      <div id="formModalCampos" class="space-y-3"></div>
+      <p id="formModalErro" class="hidden text-xs text-rose-300" role="alert"></p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="fecharForm()" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-300 border border-neon-border">Voltar</button>
+        <button type="submit" id="formModalSalvar" class="flex-1 neon-btn py-2.5 rounded-xl text-sm">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- VITRINE DE PLANOS -->
+  <div id="planosModal" class="hidden fixed inset-0 z-[110] bg-black/85 overflow-y-auto p-4">
+    <div role="dialog" aria-modal="true" aria-label="Planos" class="max-w-5xl mx-auto my-4 neon-card rounded-3xl p-5 sm:p-8 space-y-6">
+      <div class="flex items-start justify-between gap-3"><div><h2 class="text-2xl font-extrabold text-white">Leve o sistema para o seu lava jato</h2><p class="text-sm text-slate-400 mt-1">Teste 7 dias grátis, sem cartão. Cancele quando quiser.</p></div><button onclick="fecharPlanos()" aria-label="Fechar planos" class="px-3 py-1 text-slate-400 hover:text-white">✕</button></div>
+      <div id="planosCiclo"></div>
+      <div id="planosCards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+      <button onclick="falarVendas()" class="text-sm font-semibold text-emerald-300 hover:text-emerald-200">Prefere conversar antes? Fale no WhatsApp</button>
+    </div>
+  </div>
+
+  <!-- ASSISTENTE DE IA DO CLIENTE -->
+  <button id="chatBtn" onclick="alternarChat()" class="hidden fixed bottom-5 left-5 z-[90] neon-btn px-4 py-3 rounded-full text-sm">Assistente</button>
+  <div id="chatBox" class="hidden fixed bottom-20 left-4 right-4 sm:right-auto sm:w-96 z-[90] neon-card rounded-2xl p-4 space-y-3">
+    <div class="flex items-center justify-between gap-2"><strong class="text-white text-sm">Assistente virtual</strong><button onclick="alternarChat()" aria-label="Fechar assistente" class="px-2 text-slate-400 hover:text-white">✕</button></div>
+    <p class="text-[11px] text-slate-400">Respostas de inteligência artificial, que podem ter erros. O agendamento só vale depois que você confirmar.</p>
+    <div id="chatMsgs" class="space-y-2 max-h-[45vh] overflow-y-auto text-sm" aria-live="polite"></div>
+    <form id="chatForm" class="flex gap-2">
+      <input id="chatInput" maxlength="500" autocomplete="off" aria-label="Mensagem" placeholder="Ex.: tem horário amanhã?" class="flex-1 min-w-0 rounded-xl bg-neon-bg border border-neon-border px-3 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+      <button class="neon-btn px-4 rounded-xl text-xs">Enviar</button>
+    </form>
+  </div>
+
   <!-- CABEÇALHO -->
   <header class="sticky top-0 z-50 bg-neon-bg/95 backdrop-blur border-b border-neon-border px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
     <div class="flex items-center gap-3 cursor-pointer" onclick="switchAppMode('client')">
@@ -261,7 +280,7 @@
         </svg>
       </div>
       <div>
-        <h1 class="text-base sm:text-lg font-extrabold tracking-wider text-white neon-text leading-tight">AUTO SHINE</h1>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-wider text-white neon-text leading-tight" id="marcaNome">AUTO SHINE</h1>
         <p class="text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] text-neon-cyan">LAVA JATO</p>
       </div>
     </div>
@@ -299,8 +318,8 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
             </svg>
           </div>
-          <h2 class="text-2xl font-extrabold text-white">Bem-vindo ao Auto Shine</h2>
-          <p class="text-sm text-slate-400">Crie seu login no Supabase ou entre com suas credenciais.</p>
+          <h2 id="marcaBemVindo" class="text-2xl font-extrabold text-white">Bem-vindo ao Auto Shine</h2>
+          <p class="text-sm text-slate-400">Crie sua conta ou entre para agendar.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neon-bg border border-neon-border">
@@ -316,11 +335,11 @@
           </div>
           <div>
             <label class="text-xs font-semibold text-slate-300 block mb-1">E-mail</label>
-            <input type="email" id="signupEmail" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <input type="email" id="signupEmail" autocomplete="email" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div>
             <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
-            <input type="password" id="signupPass" placeholder="Mínimo 6 caracteres" minlength="6" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <input type="password" id="signupPass" autocomplete="new-password" placeholder="Mínimo 6 caracteres" minlength="6" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div>
             <label class="text-xs font-semibold text-slate-300 block mb-1">Telefone (WhatsApp)</label>
@@ -336,13 +355,13 @@
               <input type="text" id="signupPlate" placeholder="ABC1D23" maxlength="8" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase focus:border-neon-cyan focus:outline-none" />
             </div>
           </div>
-          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-            <input type="checkbox" id="signupSavePass" class="accent-[#00d4ff]" />
-            <span>Gravar senha neste dispositivo no primeiro acesso</span>
+          <label class="flex items-start gap-2 text-[11px] text-slate-400">
+            <input type="checkbox" id="signupConsent" required class="mt-0.5" />
+            <span>Autorizo o uso dos meus dados para agendamentos e avisos do serviço pelo WhatsApp, inclusive com atendimento por inteligência artificial.</span>
           </label>
           <label class="flex items-start gap-2 text-[11px] text-slate-400">
-            <input type="checkbox" id="signupConsent" required checked class="mt-0.5" />
-            <span>Autorizo o uso dos meus dados para agendamentos e contato via WhatsApp.</span>
+            <input type="checkbox" id="signupOfertas" class="mt-0.5" />
+            <span>Quero receber ofertas e convites pelo WhatsApp (opcional). Posso parar quando quiser.</span>
           </label>
           <button type="submit" class="w-full neon-btn py-3.5 rounded-xl text-sm tracking-wide">
             Criar Login e Entrar
@@ -353,18 +372,15 @@
         <form id="clientLoginForm" class="hidden space-y-4">
           <div>
             <label class="text-xs font-semibold text-slate-300 block mb-1.5">E-mail</label>
-            <input type="email" id="clientLoginEmail" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <input type="email" id="clientLoginEmail" autocomplete="email" placeholder="cliente@email.com" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div>
             <label class="text-xs font-semibold text-slate-300 block mb-1.5">Senha</label>
-            <input type="password" id="clientLoginPass" placeholder="••••••••" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <input type="password" id="clientLoginPass" autocomplete="current-password" placeholder="••••••••" required class="w-full rounded-xl bg-neon-bg border border-neon-border px-4 py-3 text-sm text-white focus:border-neon-cyan focus:outline-none" />
           </div>
           <div class="flex items-center justify-between text-xs">
-            <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
-              <input type="checkbox" id="clientSavePass" class="accent-[#00d4ff]" />
-              <span>Gravar senha</span>
-            </label>
-            <button type="button" onclick="clearSavedCreds('client')" class="text-slate-400 hover:text-neon-cyan">Esquecer senha</button>
+            <span></span>
+            <button type="button" onclick="recoverPassword('clientLoginEmail')" class="text-slate-400 hover:text-neon-cyan">Esqueci minha senha</button>
           </div>
           <button type="submit" class="w-full neon-btn py-3.5 rounded-xl text-sm tracking-wide">
             Entrar para Agendar
@@ -388,7 +404,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
             <span class="px-3 py-1.5 rounded-xl bg-neon-bg border border-neon-border text-xs text-slate-300">
-              Serviço: <strong id="selectedServiceSummary" class="text-neon-cyan">Lavagem Completa (R$ 80,00)</strong>
+              Serviço: <strong id="selectedServiceSummary" class="text-neon-cyan">-</strong>
             </span>
             <button onclick="logoutClient()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-300 border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20">
               Sair
@@ -404,7 +420,7 @@
             <span class="w-2 h-2 rounded-full bg-neon-cyan shadow-[0_0_8px_var(--neon-cyan)]"></span>
             Nossos Serviços
           </h3>
-          <p class="text-xs text-slate-400">Clique em um card para selecionar o serviço desejado (com fotos e vídeos).</p>
+          <p class="text-xs text-slate-400">Clique em um card para selecionar o serviço desejado.</p>
         </div>
         <div id="clientServicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
       </section>
@@ -447,7 +463,7 @@
             <div id="clientBookingPreview" class="text-xs text-slate-300 bg-neon-bg border border-neon-border rounded-xl p-3">
               Clique em um horário <strong class="text-emerald-400">VERDE (Livre)</strong> para agendar.
             </div>
-            <input id="codigoAmigo" placeholder="Código de indicação (opcional)" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase">
+            <input id="codigoAmigo" placeholder="Código de indicação (opcional)" aria-label="Código de indicação" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white uppercase">
             <button id="confirmClientBookingBtn" onclick="confirmClientBooking()" disabled class="w-full py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed">
               Confirmar Agendamento
             </button>
@@ -458,7 +474,8 @@
       <!-- MEUS AGENDAMENTOS -->
       <section class="neon-card rounded-2xl p-5 space-y-3">
         <h3 class="text-base font-bold text-white">Meus Agendamentos</h3>
-        <p class="text-sm text-slate-300">Seu código de indicação: <b id="meuCodigo" class="text-neon-cyan">AUTO-VIP</b>. Um amigo ganha <span id="pctAmigo">10</span>% no primeiro serviço, e você ganha <span id="pctIndicador">15</span>% depois que ele pagar.</p>
+        <p class="text-sm text-slate-300">Seu código de indicação: <b id="meuCodigo" class="text-neon-cyan">AUTO-VIP</b>. Um amigo ganha <span id="pctAmigo">10</span>% no primeiro serviço, e você ganha <span id="pctIndicador">15</span>% em crédito depois que ele pagar. <strong id="meuCredito" class="text-emerald-300"></strong></p>
+        <label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="aceiteOfertas" class="accent-[#00d4ff]" />Receber ofertas e convites pelo WhatsApp</label>
         <div id="clientMyBookingsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm"></div>
       </section>
 
@@ -516,67 +533,33 @@
           </svg>
         </div>
         <h2 class="text-xl font-extrabold text-white">Acesso Restrito</h2>
-        <p class="text-xs text-slate-400">Autenticação via Supabase para Funcionário, Gestor e Administração.</p>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neon-bg border border-neon-border">
-        <button type="button" id="staffTabLogin" onclick="switchStaffAuthTab('login')" class="py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]">Entrar</button>
-        <button type="button" id="staffTabSignup" onclick="switchStaffAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold text-slate-300">Criar Login</button>
+        <p class="text-xs text-slate-400">Para funcionários e gestores do lava jato.</p>
       </div>
 
       <form id="unifiedLoginForm" class="space-y-3.5">
         <div>
           <label class="text-xs font-semibold text-slate-300 block mb-1">E-mail</label>
-          <input id="loginEmail" type="email" required placeholder="seu@email.com" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          <input id="loginEmail" autocomplete="email" type="email" required placeholder="seu@email.com" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
         </div>
         <div>
           <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
-          <input id="loginPass" type="password" required placeholder="••••••" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+          <input id="loginPass" autocomplete="current-password" type="password" required placeholder="••••••" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
         </div>
         <div class="flex items-center justify-between text-xs">
-          <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
-            <input type="checkbox" id="staffSavePass" class="accent-[#00d4ff]" />
-            <span>Gravar senha</span>
-          </label>
-          <button type="button" onclick="clearSavedCreds('staff')" class="text-slate-400 hover:text-neon-cyan">Esquecer senha</button>
+          <span></span>
+          <button type="button" onclick="recoverPassword('loginEmail')" class="text-slate-400 hover:text-neon-cyan">Esqueci minha senha</button>
         </div>
         <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Entrar</button>
       </form>
 
-      <form id="unifiedSignupForm" class="hidden space-y-3">
-        <div>
-          <label class="text-xs font-semibold text-slate-300 block mb-1">Nome completo</label>
-          <input id="staffSignupName" type="text" required placeholder="Seu nome" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-300 block mb-1">E-mail</label>
-          <input id="staffSignupEmail" type="email" required placeholder="seu@email.com" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-300 block mb-1">Senha</label>
-          <input id="staffSignupPass" type="password" minlength="6" required placeholder="Mínimo 6 caracteres" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-slate-300 block mb-1">Perfil</label>
-          <select id="staffSignupRole" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none">
-            <option value="funcionario">Funcionário</option>
-            <option value="dono">Gestor / Dono</option>
-            <option value="saas_owner">Admin SaaS</option>
-          </select>
-        </div>
-        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-          <input type="checkbox" id="staffSignupSavePass" class="accent-[#00d4ff]" />
-          <span>Gravar senha neste dispositivo no primeiro acesso</span>
-        </label>
-        <button type="submit" class="w-full neon-btn py-3 rounded-xl text-sm">Criar Login Restrito</button>
-      </form>
+      <p class="text-[11px] text-slate-400 text-center">É da equipe e ainda não tem acesso? Crie sua conta no Portal do Cliente e peça ao gestor para liberar.</p>
     </div>
   </div>
 
   <!-- =========================================================
        ÁREA 2: PAINEL DE GESTÃO (ADMIN + IA + SAAS)
        ========================================================= -->
-  <div id="adminView" class="hidden flex-1 flex-col md:flex-row">
+  <div id="adminView" class="hidden flex-1 flex flex-col md:flex-row">
     <div class="md:hidden flex items-center justify-between px-4 py-2.5 bg-[#071124] border-b border-neon-border">
       <span class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Menu de Gestão</span>
       <button id="mobileMenuBtn" class="p-2 rounded-lg border border-neon-border text-neon-cyan" aria-label="Abrir menu">
@@ -597,6 +580,7 @@
         <button data-tab="financeiro" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Financeiro &amp; Caixa</button>
         <button data-tab="comissoes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Comissões &amp; Equipe</button>
         <button data-tab="ia" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-neon-cyan hover:bg-white/5">Agentes de IA</button>
+        <button data-tab="assinatura" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-300 hover:bg-white/5">Assinatura</button>
         <button data-tab="config" id="navTabConfig" class="nav-item hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-amber-300 hover:bg-white/5">Configurações SaaS</button>
       </nav>
 
@@ -621,23 +605,26 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neon-border">
         <div>
           <h2 id="pageTitle" class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Visão Geral</h2>
-          <p class="text-xs text-slate-400 mt-0.5"><span id="loggedUserBadge" class="text-neon-cyan font-semibold">Gestor</span> • Equipe: <span id="activeStaffCountText" class="text-white font-semibold">3 funcionários</span></p>
+          <p class="text-xs text-slate-400 mt-0.5"><span id="loggedUserBadge" class="text-neon-cyan font-semibold">Gestor</span></p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <select id="lojaSelect" aria-label="Empresa" onchange="trocarEmpresa(this.value)" style="display:none" class="rounded-xl bg-neon-bg border border-amber-500/50 px-3 py-2 text-xs text-amber-200"></select>
           <button onclick="switchTab('ia')" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-500/50 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20">Agentes de IA</button>
           <button onclick="switchTab('comissoes')" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10 hover:bg-neon-cyan/20">Comissões</button>
           <button onclick="switchTab('financeiro')" class="neon-btn px-4 py-2 rounded-xl text-xs">Caixa do Dia</button>
         </div>
       </div>
 
+      <div id="avisoAssinatura"></div>
+
       <!-- TAB 1: VISÃO GERAL -->
       <section id="tab-visao" class="tab-section space-y-6 fade-in">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
+          <div data-so-dono class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
             <div>
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Faturamento do Dia</span>
               <div id="kpiDayRevenue" class="text-2xl font-extrabold text-white neon-text mt-2">R$ 0,00</div>
-              <div class="text-[11px] text-slate-400 mt-1">Meta diária: R$ 600,00</div>
+              <div id="metaDiaTxt" class="text-[11px] text-slate-400 mt-1"></div>
             </div>
             <div class="relative w-16 h-16 shrink-0">
               <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
@@ -647,11 +634,11 @@
               <span id="kpiGoalPct" class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-neon-cyan">0%</span>
             </div>
           </div>
-          <div class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
+          <div data-so-dono class="neon-card rounded-2xl p-5 flex items-center justify-between gap-3">
             <div>
               <span class="text-xs font-semibold uppercase tracking-wider text-neon-cyan">Faturamento do Mês</span>
               <div id="kpiMonthRevenue" class="text-2xl font-extrabold text-neon-cyan neon-text mt-2">R$ 0,00</div>
-              <div class="text-[11px] text-slate-400 mt-1">Meta mensal: R$ 10.000</div>
+              <div id="metaMesTxt" class="text-[11px] text-slate-400 mt-1"></div>
             </div>
             <div class="relative w-16 h-16 shrink-0">
               <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
@@ -665,8 +652,7 @@
             <div>
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Capacidade do Dia</span>
               <div class="mt-2 flex items-baseline gap-1.5">
-                <span id="kpiCapacity" class="text-2xl font-extrabold text-white">0/18</span>
-                <span id="kpiCapacityStaffLabel" class="text-[11px] text-slate-400">3 func.</span>
+                <span id="kpiCapacity" class="text-2xl font-extrabold text-white">0/0</span>
               </div>
               <div id="capacityStatusText" class="text-xs text-emerald-400 font-medium mt-1">Equipe ativa</div>
             </div>
@@ -682,7 +668,7 @@
 
         <div class="neon-card rounded-2xl p-5">
           <h3 class="text-base font-bold text-white mb-0.5">Fila do Dia (<span id="queueTodayLabel"></span>)</h3>
-          <p class="text-xs text-slate-400 mb-4">Clique no status para avançar (ao marcar <strong>Pronto</strong>, o estoque baixa automaticamente). Use <strong>Checklist</strong> para ver avarias.</p>
+          <p class="text-xs text-slate-400 mb-4">Clique no status para avançar: Confirmado, Ocupado, Lavando e Pronto. Ao marcar <strong>Pronto</strong>, o estoque baixa e a comissão é criada.</p>
           <div class="overflow-x-auto -mx-2 px-2">
             <table class="w-full text-left border-collapse min-w-[600px]">
               <thead>
@@ -724,6 +710,7 @@
 
           <div class="lg:col-span-4 neon-card rounded-2xl p-5 space-y-4">
             <h3 class="text-base font-bold text-white">Resumo do Dia Selecionado</h3>
+            <button onclick="formAgendar()" class="w-full neon-btn py-2.5 rounded-xl text-xs">+ Novo Agendamento</button>
             <div class="space-y-2.5">
               <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
                 <span class="text-xs text-slate-400">Dia</span>
@@ -733,7 +720,7 @@
                 <span class="text-xs text-slate-400">Agendamentos</span>
                 <span id="agendaSumBookings" class="text-sm font-bold text-white">0</span>
               </div>
-              <div class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
+              <div data-so-dono class="rounded-xl bg-neon-bg border border-neon-border p-3 flex justify-between items-center">
                 <span class="text-xs text-slate-400">Faturamento / Despesas</span>
                 <span id="agendaSumFin" class="text-sm font-bold text-emerald-400">R$ 0 / R$ 0</span>
               </div>
@@ -754,13 +741,13 @@
               <h3 class="text-base font-bold text-white">Pacotes &amp; Assinaturas de Clientes</h3>
               <p class="text-xs text-slate-400">Venda pacotes (ex.: 4 lavagens/mês com desconto) e abata 1 uso diretamente do saldo.</p>
             </div>
-            <button onclick="openSellPackageModal()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Vender Pacote</button>
+            <button data-so-dono onclick="openSellPackageModal()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Vender Pacote</button>
           </div>
           <div id="clientPackagesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
         </div>
 
         <div class="neon-card rounded-2xl p-5">
-          <h3 class="text-base font-bold text-white mb-4">Clientes Cadastrados</h3>
+          <div class="flex items-center justify-between gap-2 mb-4"><h3 class="text-base font-bold text-white">Clientes Cadastrados</h3><button data-so-dono onclick="baixarClientesCSV()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10">Baixar planilha</button></div>
           <div class="overflow-x-auto -mx-2 px-2">
             <table class="w-full text-left border-collapse min-w-[560px]">
               <thead>
@@ -776,6 +763,143 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 4: SERVIÇOS & FUNCIONAMENTO -->
+      <section id="tab-servicos" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Serviços &amp; Cards</h3><p class="text-xs text-slate-400">O que o cliente vê no portal: preço, foto e duração. Defina também o consumo de estoque.</p></div>
+            <button onclick="formServico()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Serviço</button>
+          </div>
+          <div id="adminServicosGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div><h3 class="text-base font-bold text-white">Funcionamento da Loja</h3><p id="lojaResumo" class="text-xs text-slate-400 mt-1"></p></div>
+          <button onclick="formLoja()" class="px-4 py-2 rounded-xl text-xs font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10">Editar horários, metas e indicação</button>
+        </div>
+      </section>
+
+      <!-- TAB 5: COMPROVANTES & REATIVAÇÃO -->
+      <section id="tab-comprovantes" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-bold text-white">Comprovantes</h3>
+          <p class="text-xs text-slate-400">Últimos 50 serviços pagos. Baixe a imagem ou envie o texto pelo WhatsApp.</p>
+          <div id="comprovantesList" class="space-y-2 text-xs"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Reativação de Clientes</h3><p id="reativResumo" class="text-xs text-slate-400"></p></div>
+            <button onclick="gerarReativacaoIA(this)" class="px-4 py-2 rounded-xl text-xs font-bold border border-emerald-500/50 text-emerald-300 bg-emerald-500/10">Escrever com IA</button>
+          </div>
+          <textarea id="reativMsg" rows="3" maxlength="600" aria-label="Mensagem de reativação" class="w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none">Oi, {nome}! Já faz {dias} dias desde a última lavagem do seu carro. Que tal marcar um horário esta semana?</textarea>
+          <p class="text-[11px] text-slate-500">Envio manual, para quem não recebe pelo agente automático. {nome} e {dias} são trocados pelos dados de cada cliente. Cada mensagem abre no WhatsApp para você revisar e enviar.</p>
+          <div id="reativList" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: ESTOQUE -->
+      <section id="tab-estoque" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Estoque</h3><p class="text-xs text-slate-400">O nível cai sozinho quando um serviço fica Pronto, conforme o consumo definido em Serviços.</p></div>
+            <button onclick="formEstoque()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Produto</button>
+          </div>
+          <div id="estoqueGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: FINANCEIRO & CAIXA -->
+      <section id="tab-financeiro" class="tab-section hidden space-y-5 fade-in">
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="month" id="finMes" aria-label="Mês" onchange="renderFinanceiro()" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+          <button onclick="formDespesa()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Despesa</button>
+          <button onclick="baixarFinanceiroCSV()" class="px-4 py-2 rounded-xl text-xs font-bold border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10">Baixar planilha do mês</button>
+        </div>
+        <div id="finCards" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">Caixa do Dia</h3><div id="finCaixa" class="text-xs space-y-3"></div></div>
+          <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">A Receber</h3><div id="finReceber" class="text-xs space-y-2"></div></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">Despesas do Mês</h3><div id="finDespesas" class="text-xs space-y-2"></div></div>
+      </section>
+
+      <!-- TAB 8: COMISSÕES & EQUIPE -->
+      <section id="tab-comissoes" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-white">Comissões</h3>
+            <input type="month" id="comMes" aria-label="Mês das comissões" onchange="renderComissoes()" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" />
+          </div>
+          <div id="comissoesList" class="text-xs space-y-3"></div>
+        </div>
+        <div id="equipeCard" class="neon-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Equipe &amp; Acessos</h3><p class="text-xs text-slate-400">A pessoa cria a conta no Portal do Cliente e você libera o acesso aqui pelo e-mail.</p></div>
+            <button onclick="formEquipe()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Liberar Acesso</button>
+          </div>
+          <div id="equipeList" class="text-xs space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 9: AGENTES DE IA -->
+      <section id="tab-ia" class="tab-section hidden space-y-5 fade-in">
+        <h3 class="text-sm font-bold text-slate-300">Agentes no portal e no painel</h3>
+        <div id="agentesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        <p id="iaUso" class="text-xs text-slate-400"></p>
+        <div id="waCard" class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Agentes no WhatsApp</h3><p id="waStatus" class="text-xs text-slate-400"></p></div>
+            <div id="waBotoes" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="waAgentes" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          <div id="waModelos" class="text-xs text-slate-300 space-y-1"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-bold text-white">Conversas do WhatsApp</h3>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div id="waContatos" class="space-y-1.5 max-h-[420px] overflow-y-auto text-xs"></div>
+            <div id="waConversa" class="lg:col-span-2 space-y-3 text-sm"></div>
+          </div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3">
+          <div><h3 class="text-base font-bold text-white">Conversar com o Analista</h3><p class="text-xs text-slate-400">Ele lê os números dos últimos 60 dias, sem nomes nem telefones de clientes.</p></div>
+          <div id="analistaMsgs" class="space-y-2 max-h-[420px] overflow-y-auto text-sm" aria-live="polite"></div>
+          <div id="analistaSugestoes" class="flex flex-wrap gap-2"></div>
+          <form id="analistaForm" class="flex gap-2">
+            <input id="analistaInput" maxlength="1000" autocomplete="off" aria-label="Pergunta ao analista" placeholder="Ex.: qual dia da semana rende menos?" class="flex-1 min-w-0 rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none" />
+            <button class="neon-btn px-4 rounded-xl text-xs">Enviar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 10: CONFIGURAÇÕES SAAS (só o dono do SaaS) -->
+      <section id="tab-config" class="tab-section hidden space-y-5 fade-in">
+        <div id="saasCards" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Planos e Cobrança</h3><p class="text-xs text-slate-400">Os preços aparecem no site e na aba Assinatura dos gestores. O pagamento cai na sua conta do Asaas.</p></div>
+            <button onclick="conectarAsaas(this)" class="px-4 py-2 rounded-xl text-xs font-bold border border-emerald-500/50 text-emerald-300 bg-emerald-500/10">Conectar Asaas</button>
+          </div>
+          <div id="planosSaas" class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Empresas</h3><p class="text-xs text-slate-400">Cada lava jato tem seus próprios dados, equipe e link.</p></div>
+            <button onclick="formEmpresa()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Nova Empresa</button>
+          </div>
+          <div id="empresasList" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 11: ASSINATURA (gestor) -->
+      <section id="tab-assinatura" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-4" id="assResumo"></div>
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-base font-bold text-white">Planos</h3><div id="assCiclo"></div></div>
+          <div id="assPlanos" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">Faturas</h3><div id="assFaturas" class="space-y-2 text-xs"></div></div>
+      </section>
     </main>
   </div>
 
@@ -785,6 +909,7 @@
   <script>
     let currentUser = null;
     let currentProfile = null;
+    let loginEmAndamento = false; // evita que o ouvinte de sessão dispute a tela com o formulário
 
     function consumeAuthHashError() {
       const rawHash = window.location.hash || "";
@@ -814,12 +939,20 @@
 
     function switchAppMode(mode) {
       if (mode === "client") {
+        // o dono do SaaS volta para a própria empresa ao abrir o portal
+        if (currentProfile && CONFIG.tenantId !== currentProfile.tenant_id) {
+          limparDados();
+          CONFIG.tenantId = currentProfile.tenant_id;
+          loadBusinessData().then(() => switchAppMode("client"));
+          return;
+        }
         showView("clientView");
         document.getElementById("headerPortalBtn")?.classList.add("hidden");
         document.getElementById("headerRestrictedBtn")?.classList.remove("hidden");
         if (currentSessionActive()) {
           document.getElementById("clientAuthScreen")?.classList.add("hidden");
           document.getElementById("clientPortalScreen")?.classList.remove("hidden");
+          renderClientPortal();
         } else {
           document.getElementById("clientAuthScreen")?.classList.remove("hidden");
           document.getElementById("clientPortalScreen")?.classList.add("hidden");
@@ -831,11 +964,25 @@
       return Boolean(currentUser && currentProfile);
     }
 
+    async function abrirPainel() {
+      showView("adminView");
+      document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+      document.getElementById("headerRestrictedBtn")?.classList.add("hidden");
+      await loadBusinessData();
+      await loadAdminExtras();
+      renderAdminAll();
+      renderAdminCalendar();
+      waRecarregar();
+      await recarregarAssinatura();
+      aplicarPermissoes();
+      atualizarChatCliente();
+      ligarTempoReal();
+      waTempoReal();
+    }
+
     function openRestrictedAccess() {
       if (currentProfile && ["funcionario", "dono", "saas_owner"].includes(currentProfile.role)) {
-        showView("adminView");
-        document.getElementById("headerPortalBtn")?.classList.remove("hidden");
-        loadAdminExtras().then(() => { renderAdminAll(); renderAdminCalendar(); });
+        abrirPainel();
         return;
       }
       showView("loginView");
@@ -854,19 +1001,8 @@
       }
     }
 
-    function switchStaffAuthTab(tab) {
-      const isLogin = tab === "login";
-      document.getElementById("unifiedLoginForm")?.classList.toggle("hidden", !isLogin);
-      document.getElementById("unifiedSignupForm")?.classList.toggle("hidden", isLogin);
-      const btnLogin = document.getElementById("staffTabLogin");
-      const btnSignup = document.getElementById("staffTabSignup");
-      if (btnLogin && btnSignup) {
-        btnLogin.className = isLogin ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
-        btnSignup.className = !isLogin ? "py-2 rounded-lg text-xs font-bold bg-neon-cyan text-[#031021]" : "py-2 rounded-lg text-xs font-bold text-slate-300";
-      }
-    }
-
     function switchTab(tabName) {
+      if (!podeVer(tabName)) return;
       document.querySelectorAll(".tab-section").forEach(sec => sec.classList.add("hidden"));
       const target = document.getElementById("tab-" + tabName);
       if (target) target.classList.remove("hidden");
@@ -883,8 +1019,9 @@
         comprovantes: "Comprovantes & Reativação",
         estoque: "Estoque",
         financeiro: "Financeiro & Caixa",
-        comissoes: "Comissões & Equipe",
+        comissoes: papel() === "funcionario" ? "Minhas Comissões" : "Comissões & Equipe",
         ia: "Agentes de IA",
+        assinatura: "Assinatura",
         config: "Configurações SaaS"
       };
       const pageTitle = document.getElementById("pageTitle");
@@ -894,7 +1031,7 @@
     async function fetchCurrentProfile(userId) {
       const { data, error } = await sb
         .from(CONFIG.supabase.profilesTable)
-        .select("id, tenant_id, role, full_name, phone, vehicle, plate, referral_code")
+        .select("id, tenant_id, role, full_name, phone, vehicle, plate, referral_code, credito")
         .eq("id", userId)
         .maybeSingle();
       if (error) throw error;
@@ -905,8 +1042,12 @@
       if (!session?.user) {
         currentUser = null;
         currentProfile = null;
-        window._dadosCarregados = false;
+        limparDados();
+        document.getElementById("headerPortalBtn")?.classList.add("hidden");
+        document.getElementById("headerRestrictedBtn")?.classList.remove("hidden");
         showView("clientView");
+        el("chatBtn").classList.add("hidden"); el("chatBox").classList.add("hidden"); el("chatMsgs").innerHTML = "";
+        conversas.atendente.length = 0; conversas.analista.length = 0; el("analistaMsgs").innerHTML = "";
         document.getElementById("clientAuthScreen")?.classList.remove("hidden");
         document.getElementById("clientPortalScreen")?.classList.add("hidden");
         return;
@@ -915,12 +1056,17 @@
       currentUser = session.user;
       const meta = session.user.user_metadata || {};
       let profile = await fetchCurrentProfile(session.user.id);
+      if (meta.nova_empresa && profile?.role === "cliente") {
+        const { data: aberta } = await sb.rpc("abrir_empresa", {});
+        if (aberta) { profile = await fetchCurrentProfile(session.user.id); preferredView = "admin"; }
+      }
 
       if (!profile) {
+        // Sem perfil no banco = sempre cliente. O papel nunca vem do navegador.
         profile = {
           id: session.user.id,
-          tenant_id: meta.tenant_id || CONFIG.tenantId,
-          role: meta.role || "cliente",
+          tenant_id: CONFIG.tenantId,
+          role: "cliente",
           full_name: meta.full_name || "Cliente",
           phone: meta.phone || "",
           vehicle: meta.vehicle || "",
@@ -929,6 +1075,7 @@
         };
       }
       currentProfile = profile;
+      if (profile.role !== "saas_owner" || !CONFIG.tenantId) CONFIG.tenantId = profile.tenant_id; // cada pessoa abre a própria empresa
 
       const welcomeEl = document.getElementById("portalWelcomeName");
       const nameEl = document.getElementById("portalClientName");
@@ -943,21 +1090,10 @@
       if (badgeEl) badgeEl.textContent = currentProfile.full_name || currentProfile.role;
 
       const isStaff = ["funcionario", "dono", "saas_owner"].includes(currentProfile.role);
-      const canSeeConfig = currentProfile.role === "saas_owner";
-      document.getElementById("navTabConfig")?.classList.toggle("hidden", !canSeeConfig);
-
-      if (!window._dadosCarregados) {
-        window._dadosCarregados = true;
-        await loadBusinessData();
-      }
-
       if (preferredView === "admin" && isStaff) {
-        showView("adminView");
-        document.getElementById("headerPortalBtn")?.classList.remove("hidden");
-        await loadAdminExtras();
-        renderAdminAll();
-        renderAdminCalendar();
+        await abrirPainel();
       } else {
+        await loadBusinessData();
         showView("clientView");
         document.getElementById("clientAuthScreen")?.classList.add("hidden");
         document.getElementById("clientPortalScreen")?.classList.remove("hidden");
@@ -970,6 +1106,7 @@
       e.preventDefault();
       const btn = e.submitter;
       if (btn) btn.disabled = true;
+      loginEmAndamento = true;
 
       try {
         const full_name = document.getElementById("signupName").value.trim();
@@ -986,7 +1123,7 @@
             emailRedirectTo: getRedirectUrl(),
             data: {
               tenant_id: CONFIG.tenantId,
-              role: "cliente",
+              aceita_ofertas: document.getElementById("signupOfertas").checked,
               full_name,
               phone,
               vehicle,
@@ -1005,6 +1142,7 @@
       } catch (err) {
         showToast(err.message || "Falha ao cadastrar.", true);
       } finally {
+        loginEmAndamento = false;
         if (btn) btn.disabled = false;
       }
     });
@@ -1014,6 +1152,7 @@
       e.preventDefault();
       const btn = e.submitter;
       if (btn) btn.disabled = true;
+      loginEmAndamento = true;
       try {
         const email = document.getElementById("clientLoginEmail").value.trim().toLowerCase();
         const password = document.getElementById("clientLoginPass").value;
@@ -1024,6 +1163,7 @@
       } catch (err) {
         showToast(err.message || "Falha ao entrar.", true);
       } finally {
+        loginEmAndamento = false;
         if (btn) btn.disabled = false;
       }
     });
@@ -1033,13 +1173,14 @@
       e.preventDefault();
       const btn = e.submitter;
       if (btn) btn.disabled = true;
+      loginEmAndamento = true;
       try {
         const email = document.getElementById("loginEmail").value.trim().toLowerCase();
         const password = document.getElementById("loginPass").value;
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const profile = await fetchCurrentProfile(data.user.id);
-        const role = profile?.role || data.user.user_metadata?.role || "cliente";
+        const role = data.user.user_metadata?.nova_empresa && profile?.role === "cliente" ? "dono" : profile?.role || "cliente"; // a empresa é aberta logo abaixo
         if (!["funcionario", "dono", "saas_owner"].includes(role)) {
           await sb.auth.signOut();
           throw new Error("Este usuário não tem permissão para o Acesso Restrito.");
@@ -1049,38 +1190,7 @@
       } catch (err) {
         showToast(err.message || "Falha no acesso restrito.", true);
       } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
-
-    // Cadastro restrito
-    document.getElementById("unifiedSignupForm")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = e.submitter;
-      if (btn) btn.disabled = true;
-      try {
-        const full_name = document.getElementById("staffSignupName").value.trim();
-        const email = document.getElementById("staffSignupEmail").value.trim().toLowerCase();
-        const password = document.getElementById("staffSignupPass").value;
-        const role = document.getElementById("staffSignupRole").value;
-        const { data, error } = await sb.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: getRedirectUrl(),
-            data: { tenant_id: CONFIG.tenantId, role, full_name }
-          }
-        });
-        if (error) throw error;
-        if (!data.session) {
-          showToast("Login restrito criado! Confirme seu e-mail.");
-          return;
-        }
-        await hydrateSessionAndRoute(data.session, "admin");
-        showToast("Login restrito criado com sucesso.");
-      } catch (err) {
-        showToast(err.message || "Falha ao criar login restrito.", true);
-      } finally {
+        loginEmAndamento = false;
         if (btn) btn.disabled = false;
       }
     });
@@ -1096,18 +1206,48 @@
       showToast("Sessão encerrada.");
     }
 
-    function clearSavedCreds() {
-      showToast("Para segurança, as senhas não são mais gravadas localmente.");
+    async function recoverPassword(inputId) {
+      const email = document.getElementById(inputId)?.value.trim().toLowerCase();
+      if (!email) return showToast("Digite seu e-mail no campo acima e clique de novo.", true);
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: getRedirectUrl() });
+      if (error) return showToast(error.message, true);
+      showToast("Se este e-mail tiver cadastro, você receberá um link para criar uma nova senha.");
     }
+    document.getElementById("newPassForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await sb.auth.updateUser({ password: document.getElementById("newPassInput").value });
+      if (error) return showToast(error.message, true);
+      document.getElementById("newPassModal")?.classList.add("hidden");
+      e.target.reset();
+      showToast("Senha alterada!");
+    });
 
-    // Placeholders ainda pendentes (Parte 4 em diante — painel de Gestão / SaaS)
-    function triggerInstallApp() { showToast("Use o menu do navegador para adicionar à tela inicial."); }
-    function openBuySystemModal() { showToast("Entre em contato via WhatsApp para conhecer os planos."); }
-    function openSellPackageModal() { showToast("Módulo de venda de pacotes em integração."); }
-
+    async function triggerInstallApp() {
+      if (!window.isSecureContext || location.protocol === "file:") {
+        return showToast("Para instalar, abra o sistema pelo endereço https:// publicado, não pelo arquivo.", true);
+      }
+      if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+        return showToast("O app já está instalado neste aparelho.");
+      }
+      if (installPromptEvent) {
+        const ev = installPromptEvent;
+        installPromptEvent = null;
+        ev.prompt();
+        await ev.userChoice;
+        return;
+      }
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      showToast(ios
+        ? "No iPhone: toque em Compartilhar e depois em Adicionar à Tela de Início."
+        : "Abra o menu do navegador (⋮) e toque em Instalar app ou Adicionar à tela inicial.");
+    }
     // Navegação lateral das abas
     document.querySelectorAll(".nav-item[data-tab]").forEach(btn => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      btn.addEventListener("click", () => {
+        switchTab(btn.dataset.tab);
+        document.getElementById("sidebar")?.classList.add("-translate-x-full"); // fecha o menu no celular
+        document.getElementById("sidebarOverlay")?.classList.add("hidden");
+      });
     });
 
     // Menu mobile
@@ -1120,17 +1260,16 @@
       document.getElementById("sidebarOverlay")?.classList.add("hidden");
     });
 
-    // Sincronização global de sessão
-    sb.auth.onAuthStateChange((_event, session) => {
-      hydrateSessionAndRoute(session).catch(err => showToast(err.message, true));
-    });
-
-    // Inicialização imediata (limpa erros de hash antes de ler a sessão)
+    // Sincronização de sessão. O Supabase repete SIGNED_IN quando a pessoa volta
+    // para a aba: se o usuário é o mesmo, não mexe na tela em que ela está.
     consumeAuthHashError();
-    sb.auth.getSession().then(({ data }) => {
-      if (data?.session) {
-        hydrateSessionAndRoute(data.session).catch(err => showToast(err.message, true));
-      }
+    sb.auth.onAuthStateChange((event, session) => {
+      setTimeout(() => {
+        if (event === "PASSWORD_RECOVERY") document.getElementById("newPassModal")?.classList.remove("hidden");
+        if (!session) { if (currentUser) hydrateSessionAndRoute(null); return; }
+        if (loginEmAndamento || currentUser?.id === session.user.id) return;
+        hydrateSessionAndRoute(session, "admin").catch(err => { currentUser = null; showToast(err.message, true); });
+      }, 0);
     });
   </script>
 
@@ -1148,26 +1287,26 @@
       const [y, m, d] = String(iso).slice(0, 10).split("-");
       return `${d}/${m}/${y}`;
     }
-    function todayStr() { return new Date().toISOString().slice(0, 10); }
+    // Data LOCAL. toISOString() usa UTC e, em MS, virava o dia às 20h.
+    function todayStr() { const d = new Date(); return dateStr(d.getFullYear(), d.getMonth(), d.getDate()); }
+    // Só aceita imagem enviada pelo app ou https, já escapada para uso em src=""
+    function safeImg(u) { return /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(String(u || "")) ? esc(u) : ""; }
+    function safeId(v) { return String(v ?? "").replace(/[^\w-]/g, ""); }
     function pad2(n) { return String(n).padStart(2, "0"); }
     function daysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
     function dateStr(year, month, day) { return `${year}-${pad2(month + 1)}-${pad2(day)}`; }
     const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 
-    const TIME_SLOTS = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
-
-    // Usados só como fallback em memória se a tabela "servicos" ainda estiver
-    // vazia (o dono ainda não cadastrou nada em Gestão → Serviços — Parte 4).
-    const DEFAULT_SERVICES = [
-      { id: "lav-simples", nome: "Lavagem Simples", preco: 50, duracao: "35 min", descricao: "Lavagem externa com shampoo neutro, limpeza de rodas e secagem com microfibra.", foto_url: "" },
-      { id: "lav-completa", nome: "Lavagem Completa", preco: 80, duracao: "55 min", descricao: "Externa + aspiração interna, painel, vidros e pretinho nos pneus.", foto_url: "" },
-      { id: "ducha-cera", nome: "Ducha + Cera", preco: 70, duracao: "45 min", descricao: "Ducha técnica seguida de aplicação de cera protetora de alto brilho.", foto_url: "" },
-      { id: "higienizacao", nome: "Higienização Interna", preco: 180, duracao: "2h", descricao: "Limpeza profunda de bancos, carpetes, teto e plásticos internos.", foto_url: "" }
-    ];
+    let VAGAS = 1; // carros ao mesmo tempo (tabela tenants)
+    let TIME_SLOTS = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 
     // ===== Estado em memória (preenchido a partir do Supabase) =====
-    let state = { agendamentos: [], despesas: [], estoque: [], feedbacks: [], pacotes: [] };
+    const estadoVazio = () => ({ agendamentos: [], despesas: [], estoque: [], feedbacks: [], pacotes: [], clientesProfiles: [], equipe: [], percentuais: {},
+      todosServicos: [], insumos: [], comissoes: [], fechamentos: [], agentes: [], iaUso: [], empresas: [], assinaturas: [], waConfig: null, waContatos: [], planos: [], assinatura: null, cobrancas: [], usoWa: {} });
+    let state = estadoVazio();
+    let ocupados = new Set(); // horários sem vaga na data escolhida pelo cliente
     let services = [];
+    let LOJA = null; // linha da empresa na tabela tenants
     let selectedServiceId = null;
     let clientSelectedDate = todayStr();
     let clientSelectedSlot = null;
@@ -1175,23 +1314,72 @@
     let adminCal = (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() }; })();
     let fbRating = 0, fbPhotoData = "";
 
-    // ===== Carga de dados (RLS do Supabase já filtra pelo tenant do usuário logado) =====
+    // ===== Carga de dados =====
+    // O Supabase devolve no máximo 1000 linhas por consulta: busca em páginas.
+    async function buscarTudo(montar) {
+      const linhas = [];
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await montar().range(i, i + 999);
+        if (error) throw error;
+        linhas.push(...(data || []));
+        if (!data || data.length < 1000) return linhas;
+      }
+    }
+    function limparDados() {
+      state = estadoVazio();
+      LOJA = null;
+      services = []; selectedServiceId = null; clientSelectedSlot = null; ocupados = new Set();
+      waAberta = null; waMsgs = [];
+      if (canalWa) { sb.removeChannel(canalWa); canalWa = null; }
+      if (canalAgenda) { sb.removeChannel(canalAgenda); canalAgenda = null; }
+    }
     async function loadBusinessData() {
+      const t = CONFIG.tenantId;
+      const d = new Date(); d.setFullYear(d.getFullYear() - 1);
+      const desde = dateStr(d.getFullYear(), d.getMonth(), d.getDate()); // últimos 12 meses
       try {
-        const [{ data: sv, error: e1 }, { data: ag, error: e2 }, { data: fb, error: e3 }] = await Promise.all([
-          sb.from("servicos").select("*"),
-          sb.from("agendamentos").select("*"),
-          sb.from("feedbacks").select("*"),
+        const [tn, sv, ag, fb, pc] = await Promise.all([
+          sb.from("tenants").select("*").eq("id", t).maybeSingle().then(r => { if (r.error) throw r.error; return r.data; }),
+          buscarTudo(() => sb.from("servicos").select("*").eq("tenant_id", t).order("preco").order("id")),
+          buscarTudo(() => sb.from("agendamentos").select("*").eq("tenant_id", t).gte("data", desde).order("data").order("id")),
+          sb.from("feedbacks").select("*").eq("tenant_id", t).order("data", { ascending: false }).limit(30).then(r => { if (r.error) throw r.error; return r.data; }),
+          buscarTudo(() => sb.from("pacotes").select("*").eq("tenant_id", t).order("id"))
         ]);
-        if (e1) throw e1; if (e2) throw e2; if (e3) throw e3;
-        services = (sv && sv.length) ? sv : JSON.parse(JSON.stringify(DEFAULT_SERVICES));
-        state.agendamentos = ag || [];
+        LOJA = tn;
+        aplicarMarca(tn?.nome);
+        if (tn?.horarios?.length) TIME_SLOTS = tn.horarios; // horários e vagas vêm do banco
+        if (tn?.vagas_por_horario) VAGAS = tn.vagas_por_horario;
+        state.todosServicos = sv;
+        services = sv.filter(s => s.ativo !== false);
+        state.agendamentos = ag.map(a => ({ ...a, hora: String(a.hora || "").slice(0, 5) }));
         state.feedbacks = fb || [];
-        if (!selectedServiceId && services.length) selectedServiceId = services[0].id;
+        state.pacotes = pc;
+        if (!services.some(s => s.id === selectedServiceId)) selectedServiceId = services[0]?.id || null;
       } catch (e) {
         console.error("Erro ao carregar dados do Supabase:", e);
-        showToast("Não foi possível carregar os dados agora.", true);
+        showToast("Não foi possível carregar os dados: " + (e.message || "erro"), true);
       }
+      await carregarOcupados();
+    }
+    async function carregarOcupados() {
+      const dia = clientSelectedDate, srv = selectedServiceId;
+      const { data, error } = await sb.rpc("horarios_livres", { p_data: dia, p_servico: srv });
+      if (dia !== clientSelectedDate || srv !== selectedServiceId) return; // a pessoa já escolheu outra coisa
+      const livres = new Set((data || []).map(x => typeof x === "string" ? x : x.horarios_livres));
+      if (error) showToast("Não foi possível consultar os horários.", true);
+      ocupados = new Set(TIME_SLOTS.filter(h => !livres.has(h)));
+    }
+
+    // Painel da equipe atualiza sozinho quando um agendamento muda
+    let canalAgenda = null;
+    function ligarTempoReal() {
+      if (canalAgenda) return;
+      let timer;
+      canalAgenda = sb.channel("agenda-" + CONFIG.tenantId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "agendamentos", filter: "tenant_id=eq." + CONFIG.tenantId }, () => {
+          clearTimeout(timer);
+          timer = setTimeout(recarregarGestao, 400);
+        }).subscribe();
     }
 
     // ===== Navegação de mês (calendário do cliente e, futuramente, da gestão) =====
@@ -1217,10 +1405,7 @@
       cal.year = d.getFullYear(); cal.month = d.getMonth();
       if (scope === "client") {
         clientSelectedDate = todayStr();
-        clientSelectedSlot = null;
-        renderClientCalendar();
-        renderClientTimeSlots();
-        updateBookingPreview();
+        selectClientDate(todayStr());
       } else {
         adminSelectedDate = todayStr();
         renderAdminCalendar();
@@ -1230,12 +1415,34 @@
     // ===== Portal do Cliente =====
     function renderClientPortal() {
       renderClientServices();
+      atualizarChatCliente();
+      renderAceiteOfertas();
+      renderPackageBadge();
       renderClientCalendar();
       renderClientTimeSlots();
       renderClientMyBookings();
       renderStarPicker();
       renderFeedbacks();
       updateBookingPreview();
+    }
+
+    async function escolherServico(id) {
+      selectedServiceId = id;
+      renderClientServices();
+      await selectClientDate(clientSelectedDate); // a vaga depende da duração do serviço
+    }
+
+    function renderPackageBadge() {
+      const set = (id, t) => { const x = document.getElementById(id); if (x) x.textContent = t; };
+      set("meuCodigo", currentProfile?.referral_code || "-");
+      set("pctAmigo", LOJA?.pct_amigo ?? 10);
+      set("pctIndicador", LOJA?.pct_indicador ?? 15);
+      set("meuCredito", Number(currentProfile?.credito) > 0 ? `Seu crédito: ${formatBRL(currentProfile.credito)}, usado no próximo agendamento.` : "");
+      const el = document.getElementById("portalPackageBadge");
+      if (!el) return;
+      const saldo = state.pacotes.filter(p => p.cliente_id === currentUser?.id).reduce((s, p) => s + Number(p.usos_restantes || 0), 0);
+      el.textContent = saldo > 0 ? `Pacote ativo: ${saldo} uso(s) restante(s)` : "";
+      el.style.display = saldo > 0 ? "" : "none";
     }
 
     function renderClientServices() {
@@ -1248,11 +1455,12 @@
 
       grid.innerHTML = services.map(s => {
         const isSel = s.id === selectedServiceId;
-        const photoHtml = s.foto_url
-          ? `<img src="${s.foto_url}" alt="${esc(s.nome)}" onerror="this.style.display='none'" class="w-full h-full object-cover" />`
+        const foto = safeImg(s.foto_url);
+        const photoHtml = foto
+          ? `<img src="${foto}" alt="${esc(s.nome)}" onerror="this.style.display='none'" class="w-full h-full object-cover" />`
           : `<div class="w-full h-full bg-gradient-to-br from-[#002b5c] via-[#071833] to-neon-cyan/25 flex items-center justify-center text-neon-cyan text-[10px] font-semibold uppercase tracking-wider opacity-75">Foto do Serviço</div>`;
         return `
-          <div onclick="selectedServiceId='${s.id}'; renderClientServices(); updateBookingPreview();" class="service-card neon-card rounded-2xl overflow-hidden cursor-pointer flex flex-col ${isSel ? 'selected' : ''}">
+          <div onclick="escolherServico('${safeId(s.id)}')" class="service-card neon-card rounded-2xl overflow-hidden cursor-pointer flex flex-col ${isSel ? 'selected' : ''}">
             <div class="relative h-32 w-full overflow-hidden border-b border-neon-border">
               ${photoHtml}
               <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-bold text-neon-cyan">${esc(s.duracao || "")}</span>
@@ -1271,10 +1479,14 @@
       }).join("");
     }
 
-    function selectClientDate(dStr) {
+    async function selectClientDate(dStr) {
       clientSelectedDate = dStr;
       clientSelectedSlot = null;
+      ocupados = new Set(TIME_SLOTS); // nada livre até o servidor responder
       renderClientCalendar();
+      renderClientTimeSlots();
+      updateBookingPreview();
+      await carregarOcupados();
       renderClientTimeSlots();
       updateBookingPreview();
     }
@@ -1311,13 +1523,14 @@
     function renderClientTimeSlots() {
       const grid = document.getElementById("clientTimeSlotsGrid");
       if (!grid) return;
-      const dayItems = state.agendamentos.filter(a => a.data === clientSelectedDate && a.status !== "Cancelado");
+      const meus = state.agendamentos.filter(a => a.data === clientSelectedDate && a.status !== "Cancelado" && a.cliente_id === currentUser?.id);
+      const agora = new Date();
+      const horaAgora = `${pad2(agora.getHours())}:${pad2(agora.getMinutes())}`;
       grid.innerHTML = TIME_SLOTS.map(slot => {
-        const found = dayItems.find(a => a.hora === slot);
-        if (found) {
-          const isMine = currentUser && found.cliente_id === currentUser.id;
-          if (isMine) return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-neon-cyan/20 border-neon-cyan text-neon-cyan">${slot} • Confirmado</button>`;
-          return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-rose-500/15 border-rose-500/70 text-rose-400 cursor-not-allowed">${slot} • Ocupado</button>`;
+        if (meus.some(a => a.hora === slot)) return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-neon-cyan/20 border-neon-cyan text-neon-cyan">${slot} • Seu horário</button>`;
+        const passou = clientSelectedDate === todayStr() && slot <= horaAgora;
+        if (passou || ocupados.has(slot)) {
+          return `<button disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-rose-500/15 border-rose-500/70 text-rose-400 cursor-not-allowed">${slot} • ${passou ? "Encerrado" : "Ocupado"}</button>`;
         }
         const isSel = clientSelectedSlot === slot;
         return `<button onclick="clientSelectedSlot='${slot}'; renderClientTimeSlots(); updateBookingPreview();" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
@@ -1337,7 +1550,7 @@
         btn.className = "w-full py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed";
         return;
       }
-      box.innerHTML = `Confirmar <strong class="text-white">${esc(srv.nome)}</strong> em <strong class="text-neon-cyan">${formatDateBR(clientSelectedDate)} às ${clientSelectedSlot}</strong> por <strong class="text-emerald-400">${formatBRL(srv.preco)}</strong>?`;
+      box.innerHTML = `Confirmar <strong class="text-white">${esc(srv.nome)}</strong> em <strong class="text-neon-cyan">${formatDateBR(clientSelectedDate)} às ${clientSelectedSlot}</strong> por <strong class="text-emerald-400">${formatBRL(srv.preco)}</strong>?${Number(currentProfile?.credito) > 0 ? " Seu crédito será descontado." : ""}`;
       btn.disabled = false;
       btn.className = "w-full neon-btn py-3 rounded-xl text-sm";
     }
@@ -1349,32 +1562,27 @@
       const btn = document.getElementById("confirmClientBookingBtn");
       if (btn) btn.disabled = true;
       try {
-        const row = {
-          tenant_id: currentProfile.tenant_id,
-          id: "ag" + Date.now(),
-          data: clientSelectedDate,
-          hora: clientSelectedSlot,
-          cliente_id: currentUser.id,
-          cliente: currentProfile.full_name || "Cliente",
-          telefone: currentProfile.phone || "",
-          veiculo: currentProfile.vehicle || "Veículo",
-          servico: srv.nome,
-          valor: srv.preco,
-          status: "Confirmado"
-        };
-        const { error } = await sb.from("agendamentos").insert(row);
+        // Preço, vaga e data são conferidos no servidor (função do 1-banco.sql)
+        const { error } = await sb.rpc("criar_agendamento", { p_servico: srv.id, p_data: clientSelectedDate, p_hora: clientSelectedSlot, p_codigo: document.getElementById("codigoAmigo").value.trim() || null });
         if (error) throw error;
-        state.agendamentos.push(row);
-        clientSelectedSlot = null;
-        renderClientPortal();
         showToast("Agendamento confirmado com sucesso!");
+        document.getElementById("codigoAmigo").value = "";
+        currentProfile = await fetchCurrentProfile(currentUser.id) || currentProfile;
       } catch (e) {
-        showToast(e.message || "Não foi possível agendar — esse horário pode ter sido ocupado agora.", true);
-        await loadBusinessData();
-        renderClientTimeSlots();
-      } finally {
-        if (btn) btn.disabled = false;
+        showToast(e.message || "Não foi possível agendar.", true);
       }
+      clientSelectedSlot = null;
+      await loadBusinessData();
+      renderClientPortal();
+    }
+
+    async function cancelarMeu(id) {
+      if (!confirm("Cancelar este agendamento?")) return;
+      const { error } = await sb.rpc("cancelar_agendamento", { p_id: id });
+      showToast(error ? error.message : "Agendamento cancelado.", Boolean(error));
+      currentProfile = await fetchCurrentProfile(currentUser.id) || currentProfile;
+      await loadBusinessData();
+      renderClientPortal();
     }
 
     function renderClientMyBookings() {
@@ -1384,11 +1592,12 @@
       box.innerHTML = mine.length ? mine.map(b => `
         <div class="rounded-xl bg-neon-bg border border-neon-cyan/35 p-3.5">
           <div class="flex items-center justify-between mb-1">
-            <span class="text-xs font-bold text-neon-cyan">${formatDateBR(b.data)} • ${b.hora}</span>
+            <span class="text-xs font-bold text-neon-cyan">${formatDateBR(b.data)} • ${esc(b.hora)}</span>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neon-cyan/20 text-neon-cyan">${esc(b.status)}</span>
           </div>
           <div class="font-bold text-white text-sm">${esc(b.servico)}</div>
           <div class="text-xs text-slate-400 mt-0.5">${esc(b.veiculo)} • <strong class="text-white">${formatBRL(b.valor)}</strong></div>
+          ${b.status === "Confirmado" && b.data >= todayStr() ? `<button onclick="cancelarMeu('${safeId(b.id)}')" class="mt-2 text-[11px] font-semibold text-rose-300 hover:text-rose-200">Cancelar</button>` : ""}
         </div>`).join("") : `<div class="text-slate-400 text-xs">Você ainda não possui agendamentos.</div>`;
     }
 
@@ -1434,7 +1643,7 @@
           <div class="flex items-center justify-between gap-2"><strong class="text-white text-sm">${esc(f.nome)}</strong><span class="text-[11px] text-slate-500">${formatDateBR(f.data)}</span></div>
           <div class="text-base leading-none">${starsHtml(f.nota)}</div>
           <p class="text-xs text-slate-300">${esc(f.texto)}</p>
-          ${f.foto ? `<img src="${f.foto}" alt="Foto da avaliação" class="w-full max-h-64 object-cover rounded-lg border border-neon-border" />` : ""}
+          ${safeImg(f.foto) ? `<img src="${safeImg(f.foto)}" alt="Foto da avaliação" class="w-full max-h-64 object-cover rounded-lg border border-neon-border" />` : ""}
         </div>`).join("");
     }
 
@@ -1444,7 +1653,7 @@
       if (!fbRating) return showToast("Escolha de 1 a 5 estrelas.", true);
       const row = {
         tenant_id: currentProfile.tenant_id,
-        id: "f" + Date.now(),
+        id: crypto.randomUUID(),
         cliente_id: currentUser.id,
         nome: currentProfile.full_name || "Cliente",
         nota: fbRating,
@@ -1469,29 +1678,31 @@
   </script>
 
   <!-- =========================================================
-       PARTE 4 (início) — Painel de Gestão: Visão Geral, Agenda
-       e Clientes & Pacotes (as 3 abas que já existiam no HTML).
-       As outras 7 abas (Serviços, Comprovantes, Estoque,
-       Financeiro, Comissões, IA, Config SaaS) ainda não têm
-       seção no HTML — ficam para a continuação da Parte 4.
+       PARTE 4 — Painel de Gestão: Visão Geral, Agenda
+       e Clientes & Pacotes. As outras 7 abas estão na Parte 5.
        ========================================================= -->
   <script>
     let adminSelectedDate = todayStr();
-    const DAILY_GOAL = 600, MONTHLY_GOAL = 10000;
 
     async function loadAdminExtras() {
       try {
-        const [{ data: es, error: e1 }, { data: dp, error: e2 }, { data: pc, error: e3 }, { data: cl, error: e4 }] = await Promise.all([
-          sb.from("estoque").select("*"),
-          sb.from("despesas").select("*"),
-          sb.from("pacotes").select("*"),
-          sb.from(CONFIG.supabase.profilesTable).select("id, full_name, phone, vehicle, role").eq("role", "cliente"),
+        const t = CONFIG.tenantId;
+        const de = (tb, ordem = "id") => buscarTudo(() => sb.from(tb).select("*").eq("tenant_id", t).order(ordem));
+        // O banco devolve vazio o que o papel da pessoa não pode ver
+        const [es, dp, pf, ins, com, fec, pct, ag, uso, emp, ass] = await Promise.all([
+          de("estoque"), de("despesas"),
+          buscarTudo(() => sb.from(CONFIG.supabase.profilesTable).select("id, full_name, phone, vehicle, plate, role").eq("tenant_id", t).order("id")),
+          de("servico_insumos", "servico_id"), de("comissoes"), de("caixa_fechamentos", "data"), de("equipe_comissao", "funcionario_id"),
+          de("agentes"), de("ia_uso", "dia"),
+          papel() === "saas_owner" ? buscarTudo(() => sb.from("tenants").select("*").order("nome")) : [],
+          papel() === "saas_owner" ? buscarTudo(() => sb.from("assinaturas").select("*").order("tenant_id")) : []
         ]);
-        if (e1) throw e1; if (e2) throw e2; if (e3) throw e3; if (e4) throw e4;
-        state.estoque = es || [];
-        state.despesas = dp || [];
-        state.pacotes = pc || [];
-        state.clientesProfiles = cl || [];
+        if (t !== CONFIG.tenantId) return;
+        Object.assign(state, {
+          estoque: es, despesas: dp, insumos: ins, comissoes: com, fechamentos: fec, agentes: ag, iaUso: uso, empresas: emp, assinaturas: ass,
+          clientesProfiles: pf.filter(p => p.role === "cliente"), equipe: pf.filter(p => p.role !== "cliente"),
+          percentuais: Object.fromEntries(pct.map(p => [p.funcionario_id, p.pct]))
+        });
       } catch (e) {
         console.error("Erro ao carregar dados de gestão:", e);
         showToast("Não foi possível carregar os dados de gestão agora.", true);
@@ -1503,21 +1714,24 @@
       renderAdminQueue();
       renderLowStockSidebar();
       renderClientsTab();
+      renderEstoque();
+      renderComissoes();
+      if (souDono()) { renderServicosAdmin(); renderComprovantes(); renderFinanceiro(); renderIA(); renderWhatsApp(); }
+      renderSaas();
     }
 
     function renderAdminKPIs() {
       const hoje = todayStr();
       const mesPrefixo = hoje.slice(0, 7);
-      // Só conta faturamento do que foi realmente concluído ("Pronto"), não do que só está agendado.
-      const concluidosHoje = state.agendamentos.filter(a => a.status === "Pronto" && a.data === hoje);
-      const concluidosMes = state.agendamentos.filter(a => a.status === "Pronto" && a.data.startsWith(mesPrefixo));
-      const dayRev = concluidosHoje.reduce((s, a) => s + Number(a.valor || 0), 0);
-      const monthRev = concluidosMes.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const dayRev = faturamento(hoje), monthRev = faturamento(mesPrefixo);
+      const DAILY_GOAL = Number(LOJA?.meta_dia) || 600, MONTHLY_GOAL = Number(LOJA?.meta_mes) || 10000;
       const circum = 97.4;
 
       const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       const setArc = (id, pct) => { const el = document.getElementById(id); if (el) el.style.strokeDashoffset = (circum - (circum * pct) / 100).toFixed(1); };
 
+      set("metaDiaTxt", `Meta diária: ${formatBRL(DAILY_GOAL)}`);
+      set("metaMesTxt", `Meta mensal: ${formatBRL(MONTHLY_GOAL)}`);
       set("kpiDayRevenue", formatBRL(dayRev));
       const dayPct = Math.min(100, Math.round((dayRev / DAILY_GOAL) * 100));
       set("kpiGoalPct", `${dayPct}%`);
@@ -1528,9 +1742,9 @@
       set("kpiMonthPct", `${monthPct}%`);
       setArc("monthRevenueDonutArc", monthPct);
 
-      // Capacidade: por enquanto 1 atendimento por horário (sem múltiplos boxes ainda — pendente).
+      // Capacidade = horários do dia x vagas por horário.
       const hojeTodos = state.agendamentos.filter(a => a.data === hoje && a.status !== "Cancelado");
-      const capacidade = TIME_SLOTS.length;
+      const capacidade = TIME_SLOTS.length * VAGAS;
       const capPct = Math.min(100, Math.round((hojeTodos.length / capacidade) * 100));
       set("kpiCapacity", `${hojeTodos.length}/${capacidade}`);
       set("capacityDonutPct", `${capPct}%`);
@@ -1554,33 +1768,23 @@
       const items = state.agendamentos.filter(a => a.data === hoje).sort((a, b) => a.hora.localeCompare(b.hora));
       body.innerHTML = items.length ? items.map(a => `
         <tr>
-          <td class="py-2.5 px-2 font-bold text-neon-cyan">${a.hora}</td>
+          <td class="py-2.5 px-2 font-bold text-neon-cyan">${esc(a.hora)}</td>
           <td class="py-2.5 px-2"><div class="font-semibold text-white">${esc(a.cliente)}</div><div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
           <td class="py-2.5 px-2 text-slate-300">${esc(a.servico)}</td>
           <td class="py-2.5 px-2 font-semibold text-white">${formatBRL(a.valor)}</td>
-          <td class="py-2.5 px-2"><button onclick="cycleAdminStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusClasses(a.status)}">${esc(a.status)}</button></td>
+          <td class="py-2.5 px-2"><div class="flex flex-wrap items-center gap-1.5"><button onclick="cycleAdminStatus('${safeId(a.id)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusClasses(a.status)}">${esc(a.status)}</button>${acoesFila(a)}</div></td>
         </tr>`).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum atendimento hoje.</td></tr>`;
     }
 
     async function cycleAdminStatus(id) {
       const it = state.agendamentos.find(a => a.id === id);
       if (!it) return;
+      if (it.status === "Cancelado") return showToast("Este agendamento foi cancelado.", true);
+      if (it.status === "Pronto" && !confirm("Este serviço já está Pronto. Reabrir devolve o estoque e tira o valor do faturamento. Continuar?")) return;
       const ordem = ["Confirmado", "Ocupado", "Lavando", "Pronto"];
       const atual = ordem.includes(it.status) ? ordem.indexOf(it.status) : 0;
       const novoStatus = ordem[(atual + 1) % ordem.length];
-      const anterior = it.status;
-      it.status = novoStatus;
-      renderAdminAll();
-      try {
-        const { error } = await sb.from("agendamentos").update({ status: novoStatus }).eq("id", id);
-        if (error) throw error;
-        // Nota: baixa automática de estoque ao marcar "Pronto" ainda depende de uma
-        // tabela de "insumos por serviço" que ainda não existe — fica para mais à frente.
-      } catch (e) {
-        it.status = anterior;
-        renderAdminAll();
-        showToast(e.message || "Não foi possível atualizar o status.", true);
-      }
+      await acao(() => rpc("mudar_status", { p_id: id, p_status: novoStatus }));
     }
 
     function renderLowStockSidebar() {
@@ -1590,7 +1794,7 @@
       const low = (state.estoque || []).filter(i => Number(i.nivel) <= Number(i.minimo ?? 20));
       if (countEl) countEl.textContent = `${low.length}`;
       list.innerHTML = low.length
-        ? low.map(i => `<div class="flex justify-between"><span class="text-slate-200">${esc(i.produto)}</span><span class="font-bold text-amber-300">${i.nivel}%</span></div>`).join("")
+        ? low.map(i => `<div class="flex justify-between"><span class="text-slate-200">${esc(i.produto)}</span><span class="font-bold text-amber-300">${esc(i.nivel)}%</span></div>`).join("")
         : `<div class="text-emerald-400">Tudo em nível seguro!</div>`;
     }
 
@@ -1613,7 +1817,7 @@
       if (pkgList) {
         const pacotes = state.pacotes || [];
         pkgList.innerHTML = pacotes.length
-          ? pacotes.map(p => `<div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="font-bold text-white">${esc(p.nome || "Pacote")}</div><div class="text-slate-400">${p.usos_restantes}/${p.usos_totais} usos restantes</div></div>`).join("")
+          ? pacotes.map(p => `<div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="font-bold text-white">${esc(p.nome || "Pacote")}</div><div class="text-slate-300">${esc(state.clientesProfiles.find(c => c.id === p.cliente_id)?.full_name || "Cliente")}</div><div class="text-slate-400">${esc(p.usos_restantes)}/${esc(p.usos_totais)} usos restantes</div></div>`).join("")
           : `<div class="text-slate-500 col-span-full">Nenhum pacote vendido ainda.</div>`;
       }
     }
@@ -1647,8 +1851,8 @@
     }
 
     function renderAgendaSummary() {
-      const items = state.agendamentos.filter(a => a.data === adminSelectedDate && a.status !== "Cancelado");
-      const rev = items.filter(a => a.status === "Pronto").reduce((s, a) => s + Number(a.valor || 0), 0);
+      const items = state.agendamentos.filter(a => a.data === adminSelectedDate && a.status !== "Cancelado").sort((a, b) => a.hora.localeCompare(b.hora));
+      const rev = faturamento(adminSelectedDate);
       const exp = (state.despesas || []).filter(d => d.data === adminSelectedDate).reduce((s, d) => s + Number(d.valor || 0), 0);
       const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       set("agendaSumDay", formatDateBR(adminSelectedDate));
@@ -1656,11 +1860,929 @@
       set("agendaSumFin", `${formatBRL(rev)} / ${formatBRL(exp)}`);
       const listEl = document.getElementById("agendaSumList");
       if (listEl) listEl.innerHTML = items.length ? items.map(a => `
-        <div class="rounded-lg bg-neon-bg border border-neon-border p-2 flex justify-between">
-          <div><strong class="text-white">${a.hora}</strong> • ${esc(a.cliente)}</div>
-          <span class="text-neon-cyan font-semibold">${formatBRL(a.valor)}</span>
+        <div class="rounded-lg bg-neon-bg border border-neon-border p-2.5">
+          <div class="flex justify-between gap-2"><div><strong class="text-white">${esc(a.hora)}</strong> • ${esc(a.cliente)}<div class="text-slate-400">${esc(a.servico)} • ${esc(a.status)}</div></div>
+          <span class="text-neon-cyan font-semibold">${formatBRL(a.valor)}</span></div>${acoesAgenda(a)}
         </div>`).join("") : `<div class="text-slate-500">Nenhum agendamento neste dia.</div>`;
     }
+  </script>
+
+  <!-- =========================================================
+       PARTE 5 — Papéis de acesso, Serviços, Comprovantes, Estoque,
+       Financeiro, Comissões, Agentes de IA e Configurações SaaS
+       ========================================================= -->
+  <script>
+    // ===== Papéis: quem vê o quê (o banco confere de novo no servidor) =====
+    const ABAS = {
+      saas_owner: ["visao", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "config"],
+      dono: ["visao", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "assinatura"],
+      funcionario: ["visao", "agenda", "clientes", "estoque", "comissoes"]
+    };
+    const papel = () => currentProfile?.role || "cliente";
+    const souDono = () => ["dono", "saas_owner"].includes(papel());
+    const podeVer = aba => (ABAS[papel()] || []).includes(aba);
+    const CAMPO = "w-full rounded-xl bg-neon-bg border border-neon-border px-3.5 py-2.5 text-sm text-white focus:border-neon-cyan focus:outline-none";
+    const BTN = "px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ";
+    const AZUL = BTN + "border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10";
+    const VERDE = BTN + "border-emerald-500/50 text-emerald-300 bg-emerald-500/10";
+    const ROSA = BTN + "border-rose-500/40 text-rose-300 bg-rose-500/10";
+    const CINZA = BTN + "border-neon-border text-slate-300";
+    const LINHA = "rounded-xl bg-neon-bg border border-neon-border p-3 flex flex-wrap items-center justify-between gap-2";
+    const VAZIO = t => `<div class="text-slate-500">${t}</div>`;
+    const el = id => document.getElementById(id);
+    const num = v => Number(v || 0);
+    const somar = (l, c = "valor") => l.reduce((s, x) => s + num(x[c]), 0);
+
+    function aplicarPermissoes() {
+      document.querySelectorAll(".nav-item[data-tab]").forEach(b => { b.classList.remove("hidden"); b.style.display = podeVer(b.dataset.tab) ? "" : "none"; });
+      document.querySelectorAll("#adminView main button[onclick^='switchTab(']").forEach(b => {
+        b.style.display = podeVer(b.getAttribute("onclick").match(/'(\w+)'/)[1]) ? "" : "none";
+      });
+      document.querySelector(".nav-item[data-tab=comissoes]").textContent = souDono() ? "Comissões & Equipe" : "Minhas Comissões";
+      document.querySelectorAll("[data-so-dono]").forEach(x => { x.style.display = souDono() ? "" : "none"; });
+      el("equipeCard").style.display = souDono() ? "" : "none";
+      const ativa = document.querySelector(".nav-item.active")?.dataset.tab;
+      if (!podeVer(ativa)) switchTab("visao");
+      el("lojaSelect").style.display = papel() === "saas_owner" ? "" : "none";
+    }
+
+    // ===== Chamadas ao servidor =====
+    async function rpc(nome, args) {
+      const { data, error } = await sb.rpc(nome, args);
+      if (error) throw error;
+      return data;
+    }
+    async function ok(consulta) { const { data, error } = await consulta; if (error) throw error; return data; }
+    async function acao(fn, msg) {
+      try { await fn(); if (msg) showToast(msg); }
+      catch (e) { showToast(e.message || "Não foi possível concluir.", true); }
+      await recarregarGestao();
+    }
+    async function recarregarGestao() {
+      await loadBusinessData();
+      await loadAdminExtras();
+      renderAdminAll();
+      renderAdminCalendar();
+      waRecarregar();
+      await recarregarAssinatura();
+    }
+
+    // ===== Formulário único =====
+    let formAtual = null;
+    function abrirForm({ titulo, aviso = "", campos, salvar = "Salvar", onSave }) {
+      formAtual = { campos, onSave };
+      el("formModalTitulo").textContent = titulo;
+      el("formModalAviso").textContent = aviso;
+      el("formModalSalvar").textContent = salvar;
+      el("formModalErro").classList.add("hidden");
+      el("formModalCampos").innerHTML = campos.map(c => {
+        const id = "fm_" + c.id, v = c.valor ?? "", rq = c.req ? "required" : "";
+        let campo;
+        if (c.tipo === "select") campo = `<select id="${id}" ${rq} class="${CAMPO}">${c.opcoes.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
+        else if (c.tipo === "textarea") campo = `<textarea id="${id}" rows="4" maxlength="${c.max || 1000}" ${rq} class="${CAMPO}">${esc(v)}</textarea>`;
+        else if (c.tipo === "check") return `<label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="${id}" ${v ? "checked" : ""} class="accent-[#00d4ff]" />${esc(c.label)}</label>`;
+        else if (c.tipo === "checks") campo = `<div class="flex flex-wrap gap-3">${c.opcoes.map(([a, b]) => `<label class="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" data-grupo="${id}" value="${esc(a)}" ${(c.valor || []).map(String).includes(String(a)) ? "checked" : ""} class="accent-[#00d4ff]" />${esc(b)}</label>`).join("")}</div>`;
+        else if (c.tipo === "foto") campo = `<input type="file" id="${id}" accept="image/*" class="text-xs text-slate-300" />`;
+        else campo = `<input type="${c.tipo || "text"}" id="${id}" value="${esc(v)}" ${rq} ${c.min != null ? `min="${c.min}"` : ""} ${c.maximo != null ? `max="${c.maximo}"` : ""} ${c.tipo === "number" ? `step="${c.step || "0.01"}"` : ""} placeholder="${esc(c.dica || "")}" class="${CAMPO}" />`;
+        return `<div><label ${c.tipo === "checks" ? "" : `for="${id}"`} class="text-xs font-semibold text-slate-300 block mb-1">${esc(c.label)}</label>${campo}</div>`;
+      }).join("");
+      el("formModal").classList.remove("hidden");
+      el("formModalCampos").querySelector("input,select,textarea")?.focus();
+    }
+    function fecharForm() { el("formModal").classList.add("hidden"); formAtual = null; }
+    document.addEventListener("keydown", e => { if (e.key === "Escape") fecharForm(); });
+    el("formModalForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!formAtual) return;
+      const btn = el("formModalSalvar"), f = formAtual;
+      btn.disabled = true;
+      el("formModalErro").classList.add("hidden");
+      try {
+        const v = {};
+        for (const c of f.campos) {
+          const x = el("fm_" + c.id);
+          if (c.tipo === "checks") v[c.id] = [...document.querySelectorAll(`[data-grupo="fm_${c.id}"]:checked`)].map(i => i.value);
+          else if (c.tipo === "check") v[c.id] = x.checked;
+          else if (c.tipo === "foto") v[c.id] = x.files[0] ? await new Promise(r => compressImage(x.files[0], r)) : null;
+          else if (c.tipo === "number") v[c.id] = num(x.value);
+          else v[c.id] = x.value.trim();
+        }
+        const msg = await f.onSave(v);
+        fecharForm();
+        showToast(typeof msg === "string" ? msg : "Salvo!");
+        await recarregarGestao();
+      } catch (err) {
+        el("formModalErro").textContent = err.message || "Não foi possível salvar.";
+        el("formModalErro").classList.remove("hidden");
+      } finally { btn.disabled = false; }
+    });
+
+    // ===== WhatsApp =====
+    function waLink(fone, msg) {
+      let d = String(fone || "").replace(/\D/g, "");
+      if (d.length === 10 || d.length === 11) d = "55" + d;
+      return d.length >= 12 ? `https://wa.me/${d}?text=${encodeURIComponent(msg)}` : "";
+    }
+    const waBtn = (fone, msg, rotulo) => { const l = waLink(fone, msg); return l ? `<a href="${esc(l)}" target="_blank" rel="noopener" class="${VERDE}">${rotulo}</a>` : ""; };
+    const primeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "cliente";
+    const nomeLoja = () => LOJA?.nome || CONFIG.businessName;
+
+    // ===== Dinheiro =====
+    // Faturamento = serviços Prontos (menos os pagos com pacote) + pacotes vendidos.
+    function faturamento(prefixo) {
+      return somar(state.agendamentos.filter(a => a.status === "Pronto" && a.forma_pagamento !== "Pacote" && a.data.startsWith(prefixo)))
+        + somar(state.pacotes.filter(p => String(p.data || "").startsWith(prefixo)));
+    }
+    // Recebido = o que entrou de fato no caixa
+    function recebimentos(prefixo) {
+      return [
+        ...state.agendamentos.filter(a => a.pago && a.forma_pagamento !== "Pacote" && String(a.pago_em || "").startsWith(prefixo))
+          .map(a => ({ data: a.pago_em, descricao: `${a.servico} - ${a.cliente}`, forma: a.forma_pagamento, valor: num(a.valor) })),
+        ...state.pacotes.filter(p => String(p.data || "").startsWith(prefixo))
+          .map(p => ({ data: p.data, descricao: `Pacote ${p.nome}`, forma: p.forma_pagamento || "Pix", valor: num(p.valor) }))
+      ].sort((a, b) => a.data.localeCompare(b.data));
+    }
+
+    // ===== Fila: receber, checklist, responsável =====
+    const FORMAS = [["Pix", "Pix"], ["Dinheiro", "Dinheiro"], ["Débito", "Cartão de débito"], ["Crédito", "Cartão de crédito"]];
+    const saldoPacote = cli => cli ? somar(state.pacotes.filter(p => p.cliente_id === cli), "usos_restantes") : 0;
+    const achar = id => state.agendamentos.find(a => a.id === id);
+    function formReceber(id) {
+      const a = achar(id); if (!a) return;
+      const saldo = saldoPacote(a.cliente_id);
+      abrirForm({
+        titulo: `Receber ${formatBRL(a.valor)}`, aviso: `${a.cliente} • ${a.servico}`, salvar: "Confirmar recebimento",
+        campos: [{ id: "forma", label: "Forma de pagamento", tipo: "select", opcoes: saldo > 0 ? [["Pacote", `Usar pacote (${saldo} uso(s))`], ...FORMAS] : FORMAS }],
+        onSave: async v => { await rpc("receber", { p_id: id, p_forma: v.forma }); return "Pagamento registrado."; }
+      });
+    }
+    function estornarPagamento(id) {
+      if (confirm("Desfazer este pagamento?")) acao(() => rpc("estornar", { p_id: id }), "Pagamento desfeito.");
+    }
+    const ITENS_CHECK = ["Riscos na pintura", "Amassados", "Vidro trincado", "Farol ou lanterna quebrada", "Roda ralada", "Retrovisor danificado", "Objetos de valor no carro"];
+    function formChecklist(id) {
+      const a = achar(id); if (!a) return;
+      abrirForm({
+        titulo: "Checklist de entrada", aviso: `${a.cliente} • ${a.veiculo}`,
+        campos: [
+          { id: "itens", label: "Marque o que o carro já tem", tipo: "checks", valor: a.checklist?.itens, opcoes: ITENS_CHECK.map(i => [i, i]) },
+          { id: "obs", label: "Observações", tipo: "textarea", valor: a.checklist?.obs, max: 800 }
+        ],
+        onSave: async v => { await rpc("salvar_checklist", { p_id: id, p_dados: { ...v, por: currentProfile.full_name, em: new Date().toISOString() } }); return "Checklist salvo."; }
+      });
+    }
+    function definirResponsavel(id, uid) {
+      const a = achar(id);
+      if (a && uid) acao(() => rpc("mudar_status", { p_id: id, p_status: a.status, p_responsavel: uid }), "Responsável definido.");
+    }
+    function acoesFila(a) {
+      const id = safeId(a.id);
+      if (a.status === "Cancelado") return "";
+      const resp = souDono() && state.equipe.length ? `<select aria-label="Responsável" onchange="definirResponsavel('${id}', this.value)" class="rounded-lg bg-neon-bg border border-neon-border px-1.5 py-1 text-[11px] text-slate-300">
+          <option value="">Responsável</option>${state.equipe.map(p => `<option value="${safeId(p.id)}" ${p.id === a.responsavel_id ? "selected" : ""}>${esc(primeiroNome(p.full_name))}</option>`).join("")}</select>` : "";
+      const pg = a.pago
+        ? `<span class="${CINZA}">Pago • ${esc(a.forma_pagamento)}</span>${souDono() ? `<button onclick="estornarPagamento('${id}')" class="${ROSA}">Estornar</button>` : ""}`
+        : `<button onclick="formReceber('${id}')" class="${VERDE}">Receber</button>`;
+      return `<button onclick="formChecklist('${id}')" class="${AZUL}">Checklist${a.checklist ? " ✓" : ""}</button>${pg}${resp}`;
+    }
+
+    // ===== Agenda da equipe =====
+    function formAgendar() {
+      const ativos = state.todosServicos.filter(s => s.ativo !== false);
+      if (!ativos.length) return showToast("Cadastre um serviço primeiro.", true);
+      abrirForm({
+        titulo: "Novo agendamento", salvar: "Agendar", aviso: "Escolha um cliente cadastrado ou preencha os dados de um avulso.",
+        campos: [
+          { id: "cliente", label: "Cliente", tipo: "select", opcoes: [["", "Cliente avulso (preencher abaixo)"], ...state.clientesProfiles.map(c => [c.id, `${c.full_name || "Sem nome"} ${c.phone || ""}`])] },
+          { id: "nome", label: "Nome do avulso" }, { id: "telefone", label: "Telefone do avulso", tipo: "tel" },
+          { id: "veiculo", label: "Veículo e placa" },
+          { id: "servico", label: "Serviço", tipo: "select", opcoes: ativos.map(s => [s.id, `${s.nome} • ${formatBRL(s.preco)}`]) },
+          { id: "data", label: "Data", tipo: "date", req: true, min: todayStr(), valor: adminSelectedDate >= todayStr() ? adminSelectedDate : todayStr() },
+          { id: "hora", label: "Horário", tipo: "select", opcoes: TIME_SLOTS.map(h => [h, h]) }
+        ],
+        onSave: async v => {
+          await rpc("equipe_agendar", { p_tenant: CONFIG.tenantId, p_servico: v.servico, p_data: v.data, p_hora: v.hora, p_cliente: v.cliente || null, p_nome: v.nome, p_telefone: v.telefone, p_veiculo: v.veiculo });
+          adminSelectedDate = v.data;
+          return "Agendamento criado.";
+        }
+      });
+    }
+    function cancelarPelaEquipe(id) {
+      const a = achar(id);
+      if (a && confirm(`Cancelar o horário de ${a.cliente}?`)) acao(() => rpc("mudar_status", { p_id: id, p_status: "Cancelado" }), "Agendamento cancelado.");
+    }
+    function acoesAgenda(a) {
+      const msg = `Olá, ${primeiroNome(a.cliente)}! Lembrete do ${nomeLoja()}: ${a.servico} em ${formatDateBR(a.data)} às ${a.hora}. Podemos confirmar?`;
+      return `<div class="flex flex-wrap gap-1.5 mt-2">${a.data >= todayStr() && a.status === "Confirmado" ? waBtn(a.telefone, msg, "Lembrar") : ""}${["Pronto", "Lavando"].includes(a.status) || a.pago ? "" : `<button onclick="cancelarPelaEquipe('${safeId(a.id)}')" class="${ROSA}">Cancelar</button>`}</div>`;
+    }
+
+    // ===== Pacotes =====
+    function openSellPackageModal() {
+      if (!state.clientesProfiles.length) return showToast("Ainda não há clientes cadastrados.", true);
+      abrirForm({
+        titulo: "Vender pacote", salvar: "Registrar venda",
+        campos: [
+          { id: "cliente", label: "Cliente", tipo: "select", opcoes: state.clientesProfiles.map(c => [c.id, `${c.full_name || "Sem nome"} ${c.phone || ""}`]) },
+          { id: "nome", label: "Nome do pacote", valor: "4 lavagens", req: true },
+          { id: "usos", label: "Quantidade de usos", tipo: "number", step: 1, min: 1, valor: 4, req: true },
+          { id: "valor", label: "Valor cobrado (R$)", tipo: "number", min: 0, req: true },
+          { id: "forma", label: "Forma de pagamento", tipo: "select", opcoes: FORMAS }
+        ],
+        onSave: async v => {
+          await ok(sb.from("pacotes").insert({ tenant_id: CONFIG.tenantId, id: crypto.randomUUID(), cliente_id: v.cliente, nome: v.nome, usos_totais: v.usos, usos_restantes: v.usos, valor: v.valor, forma_pagamento: v.forma, data: todayStr() }));
+          return "Pacote vendido.";
+        }
+      });
+    }
+
+    // ===== Serviços =====
+    function renderServicosAdmin() {
+      const g = el("adminServicosGrid");
+      g.innerHTML = state.todosServicos.map(s => {
+        const foto = safeImg(s.foto_url);
+        return `<div class="rounded-xl bg-neon-bg border border-neon-border overflow-hidden ${s.ativo === false ? "opacity-50" : ""}">
+          ${foto ? `<img src="${foto}" alt="" class="w-full h-28 object-cover" />` : ""}
+          <div class="p-3 space-y-1"><div class="flex justify-between gap-2"><strong class="text-white text-sm">${esc(s.nome)}</strong><span class="text-neon-cyan font-bold text-sm">${formatBRL(s.preco)}</span></div>
+          <p class="text-[11px] text-slate-400">${esc(s.duracao || "")} • ocupa ${num(s.slots) || 1} horário(s)${s.ativo === false ? " • escondido" : ""}</p>
+          <p class="text-[11px] text-slate-500">${esc(s.descricao || "")}</p>
+          <button onclick="formServico('${safeId(s.id)}')" class="${AZUL}">Editar</button></div></div>`;
+      }).join("") || VAZIO("Nenhum serviço cadastrado.");
+      if (LOJA) el("lojaResumo").textContent = `${TIME_SLOTS.join(", ")} • ${VAGAS} carro(s) por horário • metas ${formatBRL(LOJA.meta_dia)} por dia e ${formatBRL(LOJA.meta_mes)} por mês`;
+    }
+    function formServico(id) {
+      const s = state.todosServicos.find(x => x.id === id) || {};
+      const usados = Object.fromEntries(state.insumos.filter(i => i.servico_id === id).map(i => [i.estoque_id, i.consumo]));
+      abrirForm({
+        titulo: id ? "Editar serviço" : "Novo serviço",
+        campos: [
+          { id: "nome", label: "Nome", valor: s.nome, req: true },
+          { id: "preco", label: "Preço (R$)", tipo: "number", min: 0, valor: s.preco, req: true },
+          { id: "duracao", label: "Duração mostrada ao cliente", valor: s.duracao, dica: "Ex.: 55 min" },
+          { id: "slots", label: "Quantos horários seguidos ocupa na agenda", tipo: "number", step: 1, min: 1, maximo: 20, valor: s.slots || 1 },
+          { id: "descricao", label: "Descrição", tipo: "textarea", valor: s.descricao, max: 300 },
+          { id: "foto", label: s.foto_url ? "Trocar foto" : "Foto", tipo: "foto" },
+          { id: "ativo", label: "Mostrar no portal do cliente", tipo: "check", valor: s.ativo !== false },
+          ...state.estoque.map(e => ({ id: "ins_" + safeId(e.id), label: `Consumo de ${e.produto} por serviço (% do nível)`, tipo: "number", min: 0, maximo: 100, valor: usados[e.id] || 0 }))
+        ],
+        onSave: async v => {
+          const sid = id || crypto.randomUUID();
+          const row = { nome: v.nome, preco: v.preco, duracao: v.duracao, slots: Math.max(1, Math.round(v.slots)), descricao: v.descricao, ativo: v.ativo };
+          if (v.foto) row.foto_url = v.foto;
+          if (id) await ok(sb.from("servicos").update(row).eq("tenant_id", CONFIG.tenantId).eq("id", id));
+          else await ok(sb.from("servicos").insert({ ...row, tenant_id: CONFIG.tenantId, id: sid }));
+          await ok(sb.from("servico_insumos").delete().eq("tenant_id", CONFIG.tenantId).eq("servico_id", sid));
+          const ins = state.estoque.filter(e => v["ins_" + safeId(e.id)] > 0).map(e => ({ tenant_id: CONFIG.tenantId, servico_id: sid, estoque_id: e.id, consumo: v["ins_" + safeId(e.id)] }));
+          if (ins.length) await ok(sb.from("servico_insumos").insert(ins));
+          return "Serviço salvo.";
+        }
+      });
+    }
+    function formLoja() {
+      const L = LOJA || {};
+      abrirForm({
+        titulo: "Funcionamento da loja",
+        campos: [
+          { id: "nome", label: "Nome da loja", valor: L.nome, req: true },
+          { id: "whatsapp", label: "WhatsApp (55 + DDD + número)", valor: L.whatsapp, dica: "5567999990000" },
+          { id: "horarios", label: "Horários de atendimento, separados por vírgula", valor: TIME_SLOTS.join(", "), req: true },
+          { id: "dias_fechados", label: "Dias fechados", tipo: "checks", valor: L.dias_fechados, opcoes: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d, i) => [i, d]) },
+          { id: "vagas", label: "Carros atendidos ao mesmo tempo", tipo: "number", step: 1, min: 1, valor: VAGAS },
+          { id: "meta_dia", label: "Meta do dia (R$)", tipo: "number", min: 1, valor: L.meta_dia },
+          { id: "meta_mes", label: "Meta do mês (R$)", tipo: "number", min: 1, valor: L.meta_mes },
+          { id: "pct_amigo", label: "Desconto para o amigo indicado (%)", tipo: "number", step: 1, min: 0, maximo: 100, valor: L.pct_amigo },
+          { id: "pct_indicador", label: "Crédito para quem indicou (%)", tipo: "number", step: 1, min: 0, maximo: 100, valor: L.pct_indicador },
+          { id: "dias_reativar", label: "Dias sem visita para entrar na reativação", tipo: "number", step: 1, min: 1, valor: L.dias_reativar }
+        ],
+        onSave: async v => {
+          await rpc("salvar_loja", { p_tenant: CONFIG.tenantId, p: { ...v, horarios: v.horarios.split(/[,;\s]+/).filter(Boolean) } });
+          return "Loja atualizada.";
+        }
+      });
+    }
+
+    // ===== Comprovantes e reativação =====
+    const textoRecibo = a => `${nomeLoja()}\nComprovante de serviço\n${a.servico}\nCliente: ${a.cliente}\nVeículo: ${a.veiculo}\nData: ${formatDateBR(a.data)} às ${a.hora}\nPagamento: ${a.forma_pagamento} em ${formatDateBR(a.pago_em)}\nValor: ${a.forma_pagamento === "Pacote" ? "1 uso do pacote" : formatBRL(a.valor)}`;
+    function renderComprovantes() {
+      const pagos = state.agendamentos.filter(a => a.pago).sort((a, b) => String(b.pago_em).localeCompare(String(a.pago_em))).slice(0, 50);
+      el("comprovantesList").innerHTML = pagos.map(a => `<div class="${LINHA}"><div><strong class="text-white">${esc(a.cliente)}</strong><div class="text-slate-400">${formatDateBR(a.pago_em)} • ${esc(a.servico)} • ${a.forma_pagamento === "Pacote" ? "Pacote" : formatBRL(a.valor)}</div></div>
+        <div class="flex gap-1.5"><button onclick="baixarRecibo('${safeId(a.id)}')" class="${AZUL}">Baixar</button>${waBtn(a.telefone, textoRecibo(a), "WhatsApp")}</div></div>`).join("") || VAZIO("Nenhum serviço pago ainda.");
+      const lista = clientesInativos();
+      el("reativResumo").textContent = `${lista.length} cliente(s) sem visita há mais de ${LOJA?.dias_reativar || 30} dias e sem horário marcado.`;
+      el("reativList").innerHTML = lista.slice(0, 100).map(c => `<div class="${LINHA}"><div><strong class="text-white">${esc(c.nome)}</strong><div class="text-slate-400">Última visita: ${formatDateBR(c.data)} (${c.dias} dias)</div></div>${waLink(c.telefone, "x") ? `<button onclick="enviarReativacao('${esc(String(c.telefone).replace(/\D/g, ""))}', ${c.dias}, this)" data-nome="${esc(primeiroNome(c.nome))}" class="${VERDE}">Chamar no WhatsApp</button>` : `<span class="text-slate-500">Sem telefone válido</span>`}</div>`).join("") || VAZIO("Ninguém para reativar agora.");
+    }
+    function clientesInativos() {
+      const m = {}, hoje = todayStr();
+      for (const a of state.agendamentos) {
+        if (a.status === "Cancelado") continue;
+        const k = a.cliente_id || String(a.telefone || "").replace(/\D/g, "") || a.cliente;
+        const c = (m[k] ??= { data: "", futuro: false });
+        if (a.data >= hoje && a.status !== "Pronto") c.futuro = true;
+        else if (a.status === "Pronto" && a.data > c.data) Object.assign(c, { data: a.data, nome: a.cliente, telefone: a.telefone });
+      }
+      return Object.values(m).filter(c => c.data && !c.futuro)
+        .map(c => ({ ...c, dias: Math.round((new Date(hoje + "T12:00") - new Date(c.data + "T12:00")) / 864e5) }))
+        .filter(c => c.dias >= num(LOJA?.dias_reativar || 30)).sort((a, b) => a.dias - b.dias);
+    }
+    function enviarReativacao(fone, dias, btn) {
+      const msg = el("reativMsg").value.replaceAll("{nome}", btn.dataset.nome).replaceAll("{dias}", dias);
+      window.open(waLink(fone, msg), "_blank", "noopener");
+      btn.textContent = "Aberto ✓";
+    }
+    function baixarArquivo(blob, nome) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nome;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    function baixarRecibo(id) {
+      const a = achar(id); if (!a) return;
+      const linhas = textoRecibo(a).split("\n"), c = document.createElement("canvas"), x = c.getContext("2d");
+      c.width = 900; c.height = 180 + linhas.length * 58;
+      x.fillStyle = "#050b18"; x.fillRect(0, 0, c.width, c.height);
+      x.strokeStyle = "#00d4ff"; x.lineWidth = 4; x.strokeRect(24, 24, c.width - 48, c.height - 48);
+      linhas.forEach((l, i) => {
+        x.fillStyle = i === 0 ? "#00d4ff" : i === linhas.length - 1 ? "#6ee7b7" : "#e6f1ff";
+        x.font = i === 0 || i === linhas.length - 1 ? "bold 40px Inter, Arial, sans-serif" : "30px Inter, Arial, sans-serif";
+        x.fillText(l, 70, 120 + i * 58, 760);
+      });
+      c.toBlob(b => baixarArquivo(b, `comprovante-${a.data}-${safeId(a.id).slice(0, 6)}.png`), "image/png");
+    }
+
+    // ===== Estoque =====
+    function renderEstoque() {
+      el("estoqueGrid").innerHTML = state.estoque.map(i => {
+        const n = Math.max(0, Math.min(100, num(i.nivel))), baixo = num(i.nivel) <= num(i.minimo), id = safeId(i.id);
+        return `<div class="rounded-xl bg-neon-bg border ${baixo ? "border-amber-500/50" : "border-neon-border"} p-3 space-y-2">
+          <div class="flex justify-between"><strong class="text-white text-sm">${esc(i.produto)}</strong><span class="font-bold ${baixo ? "text-amber-300" : "text-neon-cyan"}">${n}%</span></div>
+          <div class="h-2 rounded-full bg-[#102242] overflow-hidden"><div class="h-full ${baixo ? "bg-amber-400" : "bg-neon-cyan"}" style="width:${n}%"></div></div>
+          <div class="text-slate-400">Avisar abaixo de ${num(i.minimo)}%</div>
+          <div class="flex gap-1.5"><button onclick="reporEstoque('${id}')" class="${VERDE}">Repor para 100%</button><button onclick="formEstoque('${id}')" class="${AZUL}">Editar</button><button onclick="excluirEstoque('${id}')" class="${ROSA}">Excluir</button></div></div>`;
+      }).join("") || VAZIO("Nenhum produto cadastrado. Comece pelo shampoo, cera e pretinho.");
+    }
+    function formEstoque(id) {
+      const i = state.estoque.find(x => x.id === id) || {};
+      abrirForm({
+        titulo: id ? "Editar produto" : "Novo produto",
+        campos: [{ id: "produto", label: "Produto", valor: i.produto, req: true },
+          { id: "nivel", label: "Nível atual (%)", tipo: "number", min: 0, maximo: 100, valor: i.nivel ?? 100 },
+          { id: "minimo", label: "Avisar quando chegar em (%)", tipo: "number", min: 0, maximo: 100, valor: i.minimo ?? 20 }],
+        onSave: async v => {
+          if (id) await ok(sb.from("estoque").update(v).eq("tenant_id", CONFIG.tenantId).eq("id", id));
+          else await ok(sb.from("estoque").insert({ ...v, tenant_id: CONFIG.tenantId, id: crypto.randomUUID() }));
+          return "Produto salvo.";
+        }
+      });
+    }
+    function reporEstoque(id) { acao(() => ok(sb.from("estoque").update({ nivel: 100 }).eq("tenant_id", CONFIG.tenantId).eq("id", id)), "Estoque reposto."); }
+    function excluirEstoque(id) { if (confirm("Excluir este produto do estoque?")) acao(() => ok(sb.from("estoque").delete().eq("tenant_id", CONFIG.tenantId).eq("id", id)), "Produto excluído."); }
+
+    // ===== Financeiro =====
+    const cartao = (t, v, cor = "text-white", sub = "") => `<div class="neon-card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wider text-slate-400">${t}</div><div class="text-lg sm:text-xl font-extrabold mt-1 ${cor}">${v}</div>${sub ? `<div class="text-[11px] text-slate-500 mt-1">${sub}</div>` : ""}</div>`;
+    function renderFinanceiro() {
+      if (!el("finMes").value) el("finMes").value = todayStr().slice(0, 7);
+      const mes = el("finMes").value, hoje = todayStr();
+      const rec = somar(recebimentos(mes)), desp = state.despesas.filter(d => String(d.data).startsWith(mes)), com = somar(state.comissoes.filter(c => c.data.startsWith(mes)));
+      const lucro = rec - somar(desp) - com;
+      el("finCards").innerHTML = cartao("Recebido", formatBRL(rec), "text-emerald-400") + cartao("Despesas", formatBRL(somar(desp)), "text-rose-300") + cartao("Comissões", formatBRL(com), "text-amber-300") + cartao("Resultado", formatBRL(lucro), lucro >= 0 ? "text-neon-cyan" : "text-rose-300", "Recebido menos despesas e comissões");
+      const dia = recebimentos(hoje), porForma = {};
+      dia.forEach(r => { porForma[r.forma] = (porForma[r.forma] || 0) + r.valor; });
+      const f = state.fechamentos.find(x => x.data === hoje);
+      const dinheiro = porForma["Dinheiro"] || 0;
+      el("finCaixa").innerHTML = `<div class="text-2xl font-extrabold text-white">${formatBRL(somar(dia))}</div>
+        ${Object.entries(porForma).map(([k, v]) => `<div class="flex justify-between text-slate-300"><span>${esc(k)}</span><strong>${formatBRL(v)}</strong></div>`).join("") || VAZIO("Nada recebido hoje.")}
+        ${f ? `<div class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-emerald-300">Caixa fechado por ${esc(f.fechado_por)}. Contado ${formatBRL(f.contado)}, diferença ${formatBRL(num(f.contado) - num(f.esperado))}.${f.obs ? " " + esc(f.obs) : ""}</div>` : ""}
+        <button onclick="formFecharCaixa(${dinheiro})" class="${AZUL}">${f ? "Refazer fechamento" : "Fechar caixa"}</button>`;
+      const abertos = state.agendamentos.filter(a => a.status === "Pronto" && !a.pago);
+      el("finReceber").innerHTML = abertos.map(a => `<div class="${LINHA}"><div><strong class="text-white">${esc(a.cliente)}</strong><div class="text-slate-400">${formatDateBR(a.data)} • ${esc(a.servico)} • ${formatBRL(a.valor)}</div></div><button onclick="formReceber('${safeId(a.id)}')" class="${VERDE}">Receber</button></div>`).join("") || VAZIO("Tudo recebido.");
+      el("finDespesas").innerHTML = desp.sort((a, b) => b.data.localeCompare(a.data)).map(d => `<div class="${LINHA}"><div><strong class="text-white">${esc(d.descricao || "Despesa")}</strong><div class="text-slate-400">${formatDateBR(d.data)}</div></div><div class="flex items-center gap-2"><strong class="text-rose-300">${formatBRL(d.valor)}</strong><button onclick="excluirDespesa('${safeId(d.id)}')" class="${ROSA}">Excluir</button></div></div>`).join("") || VAZIO("Nenhuma despesa neste mês.");
+    }
+    function formDespesa() {
+      abrirForm({
+        titulo: "Nova despesa",
+        campos: [{ id: "descricao", label: "Descrição", req: true, dica: "Ex.: Conta de água" }, { id: "valor", label: "Valor (R$)", tipo: "number", min: 0.01, req: true }, { id: "data", label: "Data", tipo: "date", valor: todayStr(), req: true }],
+        onSave: async v => { await ok(sb.from("despesas").insert({ ...v, tenant_id: CONFIG.tenantId, id: crypto.randomUUID() })); return "Despesa registrada."; }
+      });
+    }
+    function excluirDespesa(id) { if (confirm("Excluir esta despesa?")) acao(() => ok(sb.from("despesas").delete().eq("tenant_id", CONFIG.tenantId).eq("id", id)), "Despesa excluída."); }
+    function formFecharCaixa(esperado) {
+      abrirForm({
+        titulo: "Fechar caixa de hoje", aviso: `Dinheiro recebido hoje no sistema: ${formatBRL(esperado)}. Conte o dinheiro sem o troco inicial.`, salvar: "Fechar caixa",
+        campos: [{ id: "contado", label: "Dinheiro contado (R$)", tipo: "number", min: 0, req: true }, { id: "obs", label: "Observação" }],
+        onSave: async v => {
+          await ok(sb.from("caixa_fechamentos").upsert({ tenant_id: CONFIG.tenantId, data: todayStr(), esperado, contado: v.contado, obs: v.obs, fechado_por: currentProfile.full_name || "Gestor" }, { onConflict: "tenant_id,data" }));
+          return "Caixa fechado.";
+        }
+      });
+    }
+    function baixarCSV(nome, linhas) {
+      // o apóstrofo impede que um nome digitado pelo cliente vire fórmula no Excel
+      const cel = v => typeof v === "number" ? v.toFixed(2).replace(".", ",") : `"${String(v ?? "").replace(/^([=+\-@\t])/, "'$1").replace(/"/g, '""')}"`;
+      baixarArquivo(new Blob(["\ufeff" + linhas.map(l => l.map(cel).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }), nome);
+    }
+    function baixarFinanceiroCSV() {
+      const mes = el("finMes").value;
+      baixarCSV(`financeiro-${mes}.csv`, [["Data", "Tipo", "Descrição", "Forma", "Valor"],
+        ...recebimentos(mes).map(r => [formatDateBR(r.data), "Entrada", r.descricao, r.forma, r.valor]),
+        ...state.despesas.filter(d => String(d.data).startsWith(mes)).map(d => [formatDateBR(d.data), "Despesa", d.descricao, "", -num(d.valor)]),
+        ...state.comissoes.filter(c => c.data.startsWith(mes)).map(c => [formatDateBR(c.data), "Comissão", `${nomeEquipe(c.funcionario_id)} - ${c.servico}`, c.pago ? "Paga" : "A pagar", -num(c.valor)])]);
+    }
+    function baixarClientesCSV() {
+      baixarCSV(`clientes-${todayStr()}.csv`, [["Nome", "Telefone", "Veículo", "Usos de pacote"], ...state.clientesProfiles.map(c => [c.full_name, c.phone, c.vehicle, String(saldoPacote(c.id))])]);
+    }
+
+    // ===== Comissões e equipe =====
+    const nomeEquipe = id => id === currentUser?.id ? (currentProfile.full_name || "Você") : (state.equipe.find(p => p.id === id)?.full_name || "Ex-funcionário");
+    function renderComissoes() {
+      if (!el("comMes").value) el("comMes").value = todayStr().slice(0, 7);
+      const lista = state.comissoes.filter(c => c.data.startsWith(el("comMes").value)), g = {};
+      lista.forEach(c => (g[c.funcionario_id] ??= []).push(c));
+      el("comissoesList").innerHTML = Object.entries(g).map(([id, l]) => {
+        const aberto = somar(l.filter(c => !c.pago));
+        return `<div class="rounded-xl bg-neon-bg border border-neon-border p-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-white text-sm">${esc(nomeEquipe(id))}</strong><span class="text-slate-300">Total ${formatBRL(somar(l))} • a pagar <strong class="text-amber-300">${formatBRL(aberto)}</strong></span></div>
+          ${souDono() && aberto > 0 ? `<button onclick="pagarComissoes('${safeId(id)}')" class="${VERDE}">Marcar como pagas</button>` : ""}
+          <details><summary class="cursor-pointer text-slate-400">${l.length} serviço(s)</summary><div class="mt-2 space-y-1">${l.map(c => `<div class="flex justify-between text-slate-300"><span>${formatDateBR(c.data)} • ${esc(c.servico)}</span><span>${formatBRL(c.valor)}${c.pago ? " ✓" : ""}</span></div>`).join("")}</div></details></div>`;
+      }).join("") || VAZIO("Nenhuma comissão neste mês. Ela é criada quando um serviço com responsável fica Pronto.");
+      const nomes = { dono: "Gestor", saas_owner: "Dono do SaaS", funcionario: "Funcionário" };
+      el("equipeList").innerHTML = state.equipe.map(p => `<div class="${LINHA}"><div><strong class="text-white">${esc(p.full_name || "Sem nome")}</strong><div class="text-slate-400">${nomes[p.role]} • comissão ${num(state.percentuais[p.id])}%</div></div>
+        ${p.role === "funcionario" || (p.role === "dono" && papel() === "saas_owner") ? `<div class="flex gap-1.5"><button onclick="formEquipe('${safeId(p.id)}')" class="${AZUL}">Editar</button><button onclick="removerAcesso('${safeId(p.id)}')" class="${ROSA}">Remover acesso</button></div>` : ""}</div>`).join("") || VAZIO("Ninguém na equipe ainda.");
+    }
+    function pagarComissoes(id) {
+      const mes = el("comMes").value, ids = state.comissoes.filter(c => c.funcionario_id === id && !c.pago && c.data.startsWith(mes)).map(c => c.id);
+      if (confirm(`Marcar as comissões de ${nomeEquipe(id)} neste mês como pagas?`)) acao(async () => { for (const c of ids) await ok(sb.from("comissoes").update({ pago: true, pago_em: todayStr() }).eq("tenant_id", CONFIG.tenantId).eq("id", c)); }, "Comissões marcadas como pagas.");
+    }
+    function formEquipe(id) {
+      const p = state.equipe.find(x => x.id === id);
+      abrirForm({
+        titulo: p ? `Acesso de ${p.full_name || "funcionário"}` : "Liberar acesso", salvar: "Salvar acesso",
+        campos: [
+          ...(p ? [] : [{ id: "email", label: "E-mail da conta", tipo: "email", req: true }]),
+          { id: "papel", label: "Tipo de acesso", tipo: "select", valor: p?.role, opcoes: [["funcionario", "Funcionário"], ...(papel() === "saas_owner" ? [["dono", "Gestor (acesso total a esta empresa)"]] : [])] },
+          { id: "pct", label: "Comissão por serviço (%)", tipo: "number", min: 0, maximo: 100, valor: p ? num(state.percentuais[p.id]) : 0 }
+        ],
+        onSave: async v => { await rpc("definir_papel", { p_tenant: CONFIG.tenantId, p_alvo: p ? p.id : v.email, p_papel: v.papel, p_pct: v.pct }); return "Acesso salvo."; }
+      });
+    }
+    function removerAcesso(id) { if (confirm(`Remover o acesso de ${nomeEquipe(id)} ao painel?`)) acao(() => rpc("definir_papel", { p_tenant: CONFIG.tenantId, p_alvo: id, p_papel: "cliente", p_pct: 0 }), "Acesso removido."); }
+
+    // ===== Agentes de IA =====
+    const AGENTES = [
+      { id: "atendente", nome: "Atendente do portal", faz: "Conversa com o cliente no portal, tira dúvidas de preço, consulta horários livres e prepara o agendamento." },
+      { id: "analista", nome: "Analista", faz: "Lê vendas, caixa, estoque e despesas e responde às suas perguntas de gestão." },
+      { id: "reativacao", nome: "Reativação", faz: "Escreve a mensagem para chamar de volta quem parou de vir. Fica na aba Comprovantes." }
+    ];
+    function renderIA() {
+      el("agentesGrid").innerHTML = AGENTES.map(a => {
+        const c = state.agentes.find(x => x.id === a.id) || {};
+        return `<div class="neon-card rounded-2xl p-5 space-y-3"><div class="flex items-center justify-between"><h3 class="font-bold text-white">${a.nome}</h3><span class="text-[11px] font-bold ${c.ativo ? "text-emerald-300" : "text-slate-500"}">${c.ativo ? "Ligado" : "Desligado"}</span></div>
+          <p class="text-xs text-slate-400">${a.faz}</p>
+          <div class="flex gap-1.5"><button onclick="ligarAgente('${a.id}', ${!c.ativo})" class="${c.ativo ? ROSA : VERDE}">${c.ativo ? "Desligar" : "Ligar"}</button><button onclick="formAgente('${a.id}')" class="${AZUL}">Orientações</button></div></div>`;
+      }).join("");
+      el("iaUso").textContent = `Mensagens de IA hoje: ${somar(state.iaUso.filter(u => u.dia === todayStr()), "qtd")} de ${LOJA?.ia_limite_dia || 200}.`;
+      if (!el("analistaSugestoes").children.length) ["Como foi o mês até agora?", "Qual serviço rende mais?", "O que preciso repor no estoque?"].forEach(t => {
+        const b = document.createElement("button"); b.className = CINZA; b.textContent = t; b.onclick = () => conversar("analista", t); el("analistaSugestoes").append(b);
+      });
+    }
+    const salvarAgente = (id, d) => ok(sb.from("agentes").upsert({ tenant_id: CONFIG.tenantId, id, ativo: false, instrucoes: "", ...(({ ativo, instrucoes }) => ativo === undefined ? {} : { ativo, instrucoes })(state.agentes.find(x => x.id === id) || {}), ...d }, { onConflict: "tenant_id,id" }));
+    function ligarAgente(id, ativo) { acao(() => salvarAgente(id, { ativo }), ativo ? "Agente ligado." : "Agente desligado."); }
+    function formAgente(id) {
+      abrirForm({
+        titulo: `Orientações do agente ${AGENTES.find(a => a.id === id).nome}`, aviso: "Diga o tom, as regras e o que ele deve lembrar. Exemplo: não lavamos caminhões; aos sábados é por ordem de chegada.",
+        campos: [{ id: "instrucoes", label: "Orientações", tipo: "textarea", valor: state.agentes.find(a => a.id === id)?.instrucoes, max: 1500 }],
+        onSave: async v => { await salvarAgente(id, v); return "Orientações salvas."; }
+      });
+    }
+    async function chamarIA(agente, mensagens) {
+      const { data, error } = await sb.functions.invoke("agentes-ia", { body: { agente, tenant: CONFIG.tenantId, mensagens } });
+      if (error) throw new Error("O assistente não está disponível agora.");
+      if (data.erro) throw new Error(data.erro);
+      return data;
+    }
+    const conversas = { atendente: [], analista: [] };
+    const ocupadoIA = {};
+    function balao(caixa, quem, txt) {
+      const d = document.createElement("div");
+      d.className = "rounded-xl px-3 py-2 whitespace-pre-wrap " + (quem === "user" ? "bg-neon-cyan/20 text-white ml-8" : quem === "erro" ? "bg-rose-500/15 text-rose-200" : "bg-neon-bg border border-neon-border text-slate-200 mr-8");
+      d.textContent = txt;
+      caixa.append(d);
+      caixa.scrollTop = caixa.scrollHeight;
+      return d;
+    }
+    async function conversar(agente, txt) {
+      txt = txt.trim();
+      if (!txt || ocupadoIA[agente]) return;
+      ocupadoIA[agente] = true;
+      const caixa = el(agente === "atendente" ? "chatMsgs" : "analistaMsgs"), h = conversas[agente];
+      h.push({ role: "user", content: txt });
+      balao(caixa, "user", txt);
+      const espera = balao(caixa, "ia", "Escrevendo...");
+      try {
+        const r = await chamarIA(agente, h);
+        espera.textContent = r.texto;
+        h.push({ role: "assistant", content: r.texto });
+        if (agente === "analista") { state.iaUso.push({ dia: todayStr(), qtd: 1 }); renderIA(); }
+        if (r.proposta) mostrarProposta(caixa, r.proposta);
+      } catch (e) {
+        h.pop();
+        espera.remove();
+        balao(caixa, "erro", e.message);
+      }
+      caixa.scrollTop = caixa.scrollHeight;
+      ocupadoIA[agente] = false;
+    }
+    function mostrarProposta(caixa, p) {
+      const d = balao(caixa, "ia", `${p.servico}\n${formatDateBR(p.data)} às ${p.hora}\n${formatBRL(p.preco)}`), b = document.createElement("button");
+      b.className = "block mt-2 neon-btn px-4 py-2 rounded-xl text-xs";
+      b.textContent = "Confirmar agendamento";
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await rpc("criar_agendamento", { p_servico: p.servico_id, p_data: p.data, p_hora: p.hora });
+          b.textContent = "Agendado ✓";
+          conversas.atendente.push({ role: "assistant", content: `Agendamento confirmado: ${p.servico}, ${p.data} às ${p.hora}.` });
+          currentProfile = await fetchCurrentProfile(currentUser.id) || currentProfile;
+          await loadBusinessData();
+          renderClientPortal();
+        } catch (e) { b.disabled = false; balao(caixa, "erro", e.message); }
+      };
+      d.append(b);
+    }
+    function ligarFormChat(form, input, agente) {
+      el(form).addEventListener("submit", e => { e.preventDefault(); const i = el(input); const t = i.value; if (ocupadoIA[agente]) return; i.value = ""; conversar(agente, t); });
+    }
+    ligarFormChat("analistaForm", "analistaInput", "analista");
+    ligarFormChat("chatForm", "chatInput", "atendente");
+    function alternarChat() {
+      const abriu = !el("chatBox").classList.toggle("hidden");
+      if (abriu && !el("chatMsgs").children.length) balao(el("chatMsgs"), "ia", `Oi, ${primeiroNome(currentProfile?.full_name)}! Posso tirar dúvidas e encontrar um horário para o seu carro.`);
+      if (abriu) el("chatInput").focus();
+    }
+    async function atualizarChatCliente() {
+      const { data } = await sb.rpc("agentes_ativos", {});
+      const ativo = (data || []).some(x => (x.agentes_ativos || x) === "atendente");
+      const noPortal = !el("clientView").classList.contains("hidden") && currentUser;
+      el("chatBtn").classList.toggle("hidden", !(ativo && noPortal));
+      if (!(ativo && noPortal)) el("chatBox").classList.add("hidden");
+    }
+    async function gerarReativacaoIA(btn) {
+      btn.disabled = true; btn.textContent = "Escrevendo...";
+      try { el("reativMsg").value = (await chamarIA("reativacao", [{ role: "user", content: "Escreva a mensagem de reativação." }])).texto; }
+      catch (e) { showToast(e.message, true); }
+      btn.disabled = false; btn.textContent = "Escrever com IA";
+    }
+
+    // ===== Agentes no WhatsApp =====
+    const WA_AGENTES = [
+      { id: "atendente", nome: "Atendente", faz: "Responde na hora, marca e cancela horários. Conversa com vários clientes ao mesmo tempo." },
+      { id: "confirmacao", nome: "Confirmação", faz: "Confirma o agendamento assim que ele é feito." },
+      { id: "lembrete_dia", nome: "Lembrete de 1 dia", faz: "Avisa na véspera, 24 horas antes." },
+      { id: "lembrete_horas", nome: "Lembrete de horas", faz: "Avisa de novo algumas horas antes." },
+      { id: "pronto", nome: "Carro pronto", faz: "Avisa quando a equipe marca Pronto." },
+      { id: "comprovante", nome: "Comprovante", faz: "Envia o comprovante quando o pagamento é registrado." },
+      { id: "avaliacao", nome: "Avaliação", faz: "Pede a opinião 3 horas depois do serviço." },
+      { id: "reativacao", nome: "Reativação", faz: "Chama de volta quem sumiu e aceitou receber ofertas." }
+    ];
+    let waAberta = null, waMsgs = [];
+    function renderWhatsApp() {
+      const c = state.waConfig, dono = papel() === "saas_owner";
+      el("waStatus").textContent = !c?.phone_number_id ? (dono ? "Conecte o número desta empresa para começar." : "O dono do sistema precisa conectar o número da empresa.")
+        : c.ligado ? "Ligado. As mensagens saem sozinhas, entre 7h e 21h no caso dos lembretes." : "Número conectado, mas desligado. Nada é enviado.";
+      el("waBotoes").innerHTML = (c?.phone_number_id ? `<button onclick="waSalvar({ ligado: ${!c.ligado} })" class="${c.ligado ? ROSA : VERDE}">${c.ligado ? "Desligar tudo" : "Ligar"}</button><button onclick="formWaTeste()" class="${AZUL}">Enviar teste</button><button onclick="formWaAjustes()" class="${AZUL}">Ajustes</button>` : "")
+        + (dono ? `<button onclick="formWaNumero()" class="${CINZA}">${c?.phone_number_id ? "Trocar número" : "Conectar número"}</button><button onclick="waPreparar(this)" class="${CINZA}">Preparar na Meta</button>` : "");
+      el("waAgentes").innerHTML = WA_AGENTES.map(a => {
+        const on = Boolean(c?.[a.id]), extra = a.id === "lembrete_horas" ? ` (${c?.horas_antes || 3}h)` : a.id === "reativacao" ? ` (até ${c?.reativacao_por_dia || 10} por dia)` : "";
+        return `<div class="rounded-xl bg-neon-bg border ${on && c.ligado ? "border-emerald-500/40" : "border-neon-border"} p-3 space-y-2"><div class="flex justify-between gap-2"><strong class="text-white text-sm">${a.nome}</strong><span class="text-[11px] font-bold ${on ? "text-emerald-300" : "text-slate-500"}">${on ? "Ligado" : "Desligado"}</span></div>
+          <p class="text-[11px] text-slate-400">${a.faz}${extra}</p>${c ? `<button onclick="waSalvar({ ${a.id}: ${!on} })" class="${on ? ROSA : VERDE}">${on ? "Desligar" : "Ligar"}</button>` : ""}</div>`;
+      }).join("");
+      el("waContatos").innerHTML = state.waContatos.map(k => {
+        const pediu = k.pediu_humano;
+        return `<button onclick="waAbrir('${esc(k.chave.replace(/[^\w.-]/g, ""))}')" class="w-full text-left rounded-xl border p-2.5 ${k.chave === waAberta ? "border-neon-cyan bg-neon-cyan/10" : pediu ? "border-amber-500/60 bg-amber-500/10" : "border-neon-border bg-neon-bg"}"><strong class="text-white">${esc(k.nome || k.telefone || "Cliente")}</strong><div class="text-slate-400">${pediu ? "Quer falar com a equipe" : k.bloqueado ? "Pediu para parar" : waHumano(k) ? "Com a equipe" : "Com a IA"} • ${esc(waHora(k.ultima_entrada))}</div></button>`;
+      }).join("") || VAZIO("Nenhuma conversa ainda.");
+      waRenderConversa();
+    }
+    const waHora = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const waHumano = k => k.humano_ate && new Date(k.humano_ate) > new Date();
+    const waSalvar = d => acao(() => rpc("wa_salvar", { p_tenant: CONFIG.tenantId, p: d }), "Salvo!");
+    function formWaNumero() {
+      abrirForm({
+        titulo: `Número de ${nomeLoja()}`, aviso: "Cole o Phone number ID que aparece na Meta, em WhatsApp > API Setup. Não é o telefone. A chave de acesso fica só nos segredos do Supabase.",
+        campos: [{ id: "phone_number_id", label: "Phone number ID", valor: state.waConfig?.phone_number_id, req: true }],
+        onSave: async v => { await rpc("wa_salvar", { p_tenant: CONFIG.tenantId, p: v }); return "Número conectado. Agora clique em Ligar."; }
+      });
+    }
+    function formWaAjustes() {
+      abrirForm({
+        titulo: "Ajustes do WhatsApp",
+        campos: [
+          { id: "horas_antes", label: "Segundo lembrete: quantas horas antes", tipo: "number", step: 1, min: 1, maximo: 12, valor: state.waConfig?.horas_antes },
+          { id: "reativacao_por_dia", label: "Reativação: máximo de convites por dia", tipo: "number", step: 1, min: 1, maximo: 200, valor: state.waConfig?.reativacao_por_dia }
+        ],
+        onSave: async v => { await rpc("wa_salvar", { p_tenant: CONFIG.tenantId, p: v }); return "Ajustes salvos."; }
+      });
+    }
+    function formWaTeste() {
+      abrirForm({
+        titulo: "Enviar teste", aviso: "Usa o modelo de confirmação, que precisa estar aprovado pela Meta. Chega em até 1 minuto.", salvar: "Enviar",
+        campos: [{ id: "tel", label: "Seu WhatsApp com DDD", tipo: "tel", req: true }],
+        onSave: async v => { await rpc("wa_teste", { p_tenant: CONFIG.tenantId, p_telefone: v.tel }); return "Teste na fila de envio."; }
+      });
+    }
+    async function waPreparar(btn) {
+      btn.disabled = true; btn.textContent = "Preparando...";
+      try {
+        const { data, error } = await sb.functions.invoke("whatsapp", { body: { acao: "preparar" } });
+        if (error) throw new Error("A função whatsapp não respondeu. Confira se ela foi publicada com o nome certo.");
+        if (data.erro) throw new Error(data.erro);
+        const nomes = { APPROVED: "Aprovado", PENDING: "Em análise", REJECTED: "Recusado", PAUSED: "Pausado", FALTANDO: "Não criado" };
+        el("waModelos").innerHTML = `<strong class="text-white">Modelos de mensagem na Meta</strong>` + data.modelos.map(m => `<div>${esc(WA_AGENTES.find(a => a.id === m.tipo)?.nome || m.tipo)}: <span class="${m.status === "APPROVED" ? "text-emerald-300" : "text-amber-300"}">${esc(nomes[m.status] || m.status)}</span></div>`).join("") + data.erros.map(e => `<div class="text-rose-300">${esc(e)}</div>`).join("");
+        showToast("Consulta concluída.");
+      } catch (e) { showToast(e.message, true); }
+      btn.disabled = false; btn.textContent = "Preparar na Meta";
+    }
+    async function waAbrir(chave) {
+      waAberta = chave;
+      await waCarregarConversa();
+      renderWhatsApp();
+    }
+    async function waCarregarConversa() {
+      if (!waAberta) { waMsgs = []; return; }
+      try { waMsgs = (await ok(sb.from("wa_mensagens").select("*").eq("tenant_id", CONFIG.tenantId).eq("chave", waAberta).order("criado_em", { ascending: false }).limit(60))).reverse(); }
+      catch (e) { showToast(e.message, true); }
+    }
+    function waRenderConversa() {
+      const k = state.waContatos.find(x => x.chave === waAberta), cx = el("waConversa"), escrito = el("waTexto")?.value || "", foco = document.activeElement?.id === "waTexto";
+      if (!k) { cx.innerHTML = VAZIO("Escolha uma conversa ao lado."); return; }
+      const st = { fila: "na fila", enviando: "enviando", enviada: "enviada", entregue: "entregue", lida: "lida", erro: "não enviada", cancelada: "cancelada" };
+      cx.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-white">${esc(k.nome || k.telefone || "Cliente")}</strong><button onclick="acao(() => rpc('wa_assumir', { p_tenant: CONFIG.tenantId, p_chave: waAberta, p_humano: ${!waHumano(k)} }))" class="${waHumano(k) ? VERDE : AZUL}">${waHumano(k) ? "Devolver para a IA" : "Assumir conversa"}</button></div>
+        <div id="waLista" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">${waMsgs.map(m => `<div class="rounded-xl px-3 py-2 whitespace-pre-wrap ${m.direcao === "entrada" ? "bg-neon-bg border border-neon-border text-slate-200 mr-8" : "bg-neon-cyan/15 text-white ml-8"}">${esc(m.texto)}<div class="text-[10px] mt-1 ${m.status === "erro" ? "text-rose-300" : "text-slate-400"}">${esc(waHora(m.criado_em))}${m.direcao === "saida" ? ` • ${esc(WA_AGENTES.find(a => a.id === m.tipo)?.nome || ({ ia: "Atendente", manual: "Equipe", teste: "Teste" })[m.tipo] || m.tipo)} • ${esc(st[m.status] || m.status)}${m.erro ? ": " + esc(m.erro) : ""}` : ""}</div></div>`).join("")}</div>
+        <form id="waForm" class="flex gap-2"><input id="waTexto" maxlength="1500" autocomplete="off" aria-label="Resposta" placeholder="Responder como equipe" class="${CAMPO}" /><button class="neon-btn px-4 rounded-xl text-xs">Enviar</button></form>`;
+      el("waTexto").value = escrito;
+      if (foco) el("waTexto").focus();
+      el("waLista").scrollTop = el("waLista").scrollHeight;
+      el("waForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const t = el("waTexto").value.trim();
+        if (!t) return;
+        el("waTexto").value = "";
+        acao(() => rpc("wa_responder", { p_tenant: CONFIG.tenantId, p_chave: waAberta, p_texto: t }), "Resposta na fila. Sai em até 1 minuto.");
+      });
+    }
+    async function waRecarregar() {
+      if (!souDono()) return;
+      try {
+        const t = CONFIG.tenantId;
+        const [c, k] = await Promise.all([
+          ok(sb.from("wa_config").select("*").eq("tenant_id", t).maybeSingle()),
+          ok(sb.from("wa_contatos").select("*").eq("tenant_id", t).order("ultima_entrada", { ascending: false, nullsFirst: false }).limit(100))
+        ]);
+        if (t !== CONFIG.tenantId) return;
+        state.waConfig = c; state.waContatos = k;
+        await waCarregarConversa();
+      } catch { state.waConfig = null; state.waContatos = []; } // 3-whatsapp.sql ainda não foi rodado
+      renderWhatsApp();
+    }
+    let canalWa = null;
+    function waTempoReal() {
+      if (canalWa || !souDono()) return;
+      let timer;
+      const f = { event: "*", schema: "public", filter: "tenant_id=eq." + CONFIG.tenantId }, cb = () => { clearTimeout(timer); timer = setTimeout(waRecarregar, 500); };
+      canalWa = sb.channel("wa-" + CONFIG.tenantId).on("postgres_changes", { ...f, table: "wa_mensagens" }, cb).on("postgres_changes", { ...f, table: "wa_contatos" }, cb).subscribe();
+    }
+
+    // Cliente escolhe se quer receber ofertas
+    function renderAceiteOfertas() { el("aceiteOfertas").checked = Boolean(currentUser?.user_metadata?.aceita_ofertas); }
+    el("aceiteOfertas").addEventListener("change", async e => {
+      const { data, error } = await sb.auth.updateUser({ data: { aceita_ofertas: e.target.checked } });
+      if (error) { e.target.checked = !e.target.checked; return showToast(error.message, true); }
+      currentUser = data.user;
+      showToast(e.target.checked ? "Você vai receber ofertas pelo WhatsApp." : "Ofertas desativadas.");
+    });
+
+    // ===== Dono do SaaS =====
+    const linkLoja = id => `${location.origin}${location.pathname}?loja=${id}`;
+    function renderSaas() {
+      if (papel() !== "saas_owner") return;
+      const hoje = todayStr(), ass = Object.fromEntries(state.assinaturas.map(a => [a.tenant_id, a]));
+      el("lojaSelect").innerHTML = state.empresas.map(t => `<option value="${safeId(t.id)}" ${t.id === CONFIG.tenantId ? "selected" : ""}>${esc(t.nome)}</option>`).join("");
+      const ativas = state.empresas.filter(t => t.status === "ativo"), venc = state.assinaturas.filter(a => a.pago_ate && a.pago_ate < hoje);
+      el("saasCards").innerHTML = cartao("Empresas ativas", ativas.length) + cartao("Receita mensal", formatBRL(ativas.reduce((s, t) => s + num(ass[t.id]?.mensalidade), 0)), "text-emerald-400") + cartao("Mensalidades vencidas", venc.length, venc.length ? "text-rose-300" : "text-white") + cartao("Suspensas", state.empresas.length - ativas.length);
+      el("empresasList").innerHTML = state.empresas.map(t => {
+        const a = ass[t.id] || {}, id = safeId(t.id), v = a.pago_ate && a.pago_ate < hoje;
+        return `<div class="rounded-xl bg-neon-bg border ${t.status !== "ativo" || v ? "border-rose-500/40" : "border-neon-border"} p-4 space-y-2"><div class="flex justify-between gap-2"><strong class="text-white text-sm">${esc(t.nome)}</strong><span class="${t.status === "ativo" ? "text-emerald-300" : "text-rose-300"} font-bold">${t.status === "ativo" ? "Ativa" : "Suspensa"}</span></div>
+          <div class="text-slate-400">${esc(state.planos.find(p => p.id === a.plano_id)?.nome || "Sem limites")} • ${formatBRL(a.mensalidade)} por mês • ${a.pago_ate ? `<span class="${v ? "text-rose-300" : ""}">paga até ${formatDateBR(a.pago_ate)}</span>` : "sem vencimento"}</div>
+          <div class="flex flex-wrap gap-1.5"><button onclick="trocarEmpresa('${id}')" class="${VERDE}">Abrir painel</button><button onclick="copiarLink('${id}')" class="${AZUL}">Copiar link</button><button onclick="formGestor('${id}')" class="${AZUL}">Liberar gestor</button><button onclick="formAssinatura('${id}')" class="${AZUL}">Mensalidade</button><button onclick="suspender('${id}', ${t.status === "ativo"})" class="${t.status === "ativo" ? ROSA : VERDE}">${t.status === "ativo" ? "Suspender" : "Reativar"}</button></div></div>`;
+      }).join("");
+    }
+    async function trocarEmpresa(id) {
+      if (id === CONFIG.tenantId) return switchTab("visao");
+      limparDados();
+      CONFIG.tenantId = id;
+      conversas.analista.length = 0;
+      el("analistaMsgs").innerHTML = "";
+      await abrirPainel();
+      switchTab("visao");
+      showToast(`Você está em ${nomeLoja()}.`);
+    }
+    async function copiarLink(id) {
+      try { await navigator.clipboard.writeText(linkLoja(id)); showToast("Link copiado."); } catch { prompt("Copie o link:", linkLoja(id)); }
+    }
+    function formEmpresa() {
+      abrirForm({
+        titulo: "Nova empresa", salvar: "Criar empresa", aviso: "Depois de criar, envie o link ao gestor. Quando ele criar a conta, use Liberar gestor.",
+        campos: [
+          { id: "nome", label: "Nome do lava jato", req: true },
+          { id: "codigo", label: "Código do link (sem espaços)", req: true, dica: "ex.: lava-jato-central" },
+          { id: "whatsapp", label: "WhatsApp (55 + DDD + número)" },
+          { id: "mensalidade", label: "Mensalidade (R$)", tipo: "number", min: 0 },
+          { id: "pago_ate", label: "Paga até (vazio = sem vencimento)", tipo: "date" }
+        ],
+        onSave: async v => {
+          await rpc("criar_empresa", { p_id: v.codigo.toLowerCase(), p_nome: v.nome, p_whatsapp: v.whatsapp, p_mensalidade: v.mensalidade, p_pago_ate: v.pago_ate || null });
+          return "Empresa criada.";
+        }
+      });
+    }
+    function formGestor(id) {
+      abrirForm({
+        titulo: "Liberar gestor", aviso: "O gestor precisa criar a conta e confirmar o e-mail antes.",
+        campos: [{ id: "email", label: "E-mail do gestor", tipo: "email", req: true }],
+        onSave: async v => { await rpc("definir_papel", { p_tenant: id, p_alvo: v.email, p_papel: "dono", p_pct: 0 }); return "Gestor liberado."; }
+      });
+    }
+    function formAssinatura(id) {
+      const a = state.assinaturas.find(x => x.tenant_id === id) || {};
+      abrirForm({
+        titulo: "Mensalidade", aviso: "Use para cortesia ou pagamento por fora. Quem paga pelo Asaas é atualizado sozinho. Novos agendamentos são bloqueados 5 dias depois do vencimento.",
+        campos: [{ id: "plano_id", label: "Plano e limites", tipo: "select", valor: a.plano_id || "", opcoes: [["", "Sem limites (cortesia)"], ...state.planos.map(p => [p.id, p.nome])] }, { id: "mensalidade", label: "Valor (R$)", tipo: "number", min: 0, valor: a.mensalidade }, { id: "pago_ate", label: "Paga até (vazio = sem vencimento)", tipo: "date", valor: a.pago_ate }],
+        onSave: async v => { await ok(sb.from("assinaturas").upsert({ tenant_id: id, mensalidade: v.mensalidade, pago_ate: v.pago_ate || null, ...(state.planos.length ? { plano_id: v.plano_id || null } : {}) }, { onConflict: "tenant_id" })); return "Mensalidade salva."; }
+      });
+    }
+    function suspender(id, ativo) {
+      if (!ativo || confirm("Suspender esta empresa? Ela para de receber agendamentos.")) acao(() => ok(sb.from("tenants").update({ status: ativo ? "suspenso" : "ativo" }).eq("id", id)), ativo ? "Empresa suspensa." : "Empresa reativada.");
+    }
+
+    // ===== Planos e assinatura (Asaas) =====
+    let cicloVitrine = "mensal", planosVitrine = [];
+    const precoPlano = (p, ciclo) => ciclo === "anual" ? `${formatBRL(p.preco_anual)}<span class="text-xs font-normal text-slate-400"> por ano</span><div class="text-[11px] font-normal text-emerald-300">sai por ${formatBRL(num(p.preco_anual) / 12)} por mês</div>` : `${formatBRL(p.preco)}<span class="text-xs font-normal text-slate-400"> por mês</span>`;
+    const seletorCiclo = (atual, fn) => `<div class="inline-flex gap-1 p-1 rounded-xl bg-neon-bg border border-neon-border">${[["mensal", "Mensal"], ["anual", "Anual com desconto"]].map(([id, n]) => `<button type="button" onclick="${fn}('${id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${atual === id ? "bg-neon-cyan text-[#031021]" : "text-slate-300"}">${n}</button>`).join("")}</div>`;
+    const cardPlano = (p, ciclo, botao) => `<div class="rounded-2xl bg-neon-bg border ${p.destaque ? "border-neon-cyan" : "border-neon-border"} p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2"><strong class="text-white text-lg">${esc(p.nome)}</strong>${p.destaque ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neon-cyan text-[#031021]">Mais escolhido</span>` : ""}</div>
+        <p class="text-xs text-slate-400">${esc(p.descricao)}</p><div class="text-2xl font-extrabold text-neon-cyan">${precoPlano(p, ciclo)}</div>
+        <ul class="space-y-1.5 text-xs text-slate-300 flex-1">${(p.itens || []).map(i => `<li>✓ ${esc(i)}</li>`).join("")}</ul>${botao}</div>`;
+
+    async function openBuySystemModal() {
+      el("planosModal").classList.remove("hidden");
+      el("planosCards").innerHTML = VAZIO("Carregando planos...");
+      try { planosVitrine = await rpc("planos_publicos", {}); renderVitrine(); }
+      catch { el("planosCards").innerHTML = VAZIO("Fale com a gente pelo WhatsApp para conhecer os planos."); }
+    }
+    const fecharPlanos = () => el("planosModal").classList.add("hidden");
+    function mudarCicloVitrine(c) { cicloVitrine = c; renderVitrine(); }
+    function renderVitrine() {
+      el("planosCiclo").innerHTML = seletorCiclo(cicloVitrine, "mudarCicloVitrine");
+      el("planosCards").innerHTML = planosVitrine.map(p => cardPlano(p, cicloVitrine, `<button onclick="formNovaEmpresa()" class="w-full ${p.destaque ? "neon-btn" : "border border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10 font-bold"} py-2.5 rounded-xl text-sm">Testar 7 dias grátis</button>`)).join("");
+    }
+    async function falarVendas() {
+      const aba = window.open("", "_blank"); // aberta já no clique, para o navegador não bloquear
+      let fone = CONFIG.supportWhatsApp === "5567999998888" ? "" : CONFIG.supportWhatsApp;
+      try { fone = (await rpc("loja_publica", { p_id: "autoshine" }))?.[0]?.whatsapp || fone; } catch { /* usa o do arquivo */ }
+      const link = waLink(fone, "Olá! Quero conhecer os planos do sistema para lava jato.");
+      if (link && aba) { aba.opener = null; aba.location = link; } else { aba?.close(); showToast("Cadastre o WhatsApp em Serviços > Editar horários, metas e indicação.", true); }
+    }
+    function formNovaEmpresa() {
+      if (currentUser) return showToast("Saia da sua conta para criar a conta do seu lava jato.", true);
+      fecharPlanos();
+      abrirForm({
+        titulo: "Criar meu lava jato", salvar: "Começar teste grátis", aviso: "São 7 dias grátis, sem cartão. Você escolhe o plano depois, na aba Assinatura.",
+        campos: [
+          { id: "empresa", label: "Nome do lava jato", req: true }, { id: "nome", label: "Seu nome", req: true },
+          { id: "fone", label: "WhatsApp com DDD", tipo: "tel", req: true }, { id: "email", label: "E-mail", tipo: "email", req: true },
+          { id: "senha", label: "Senha (mínimo 6 caracteres)", tipo: "password", req: true },
+          { id: "aceite", label: "Autorizo o uso dos meus dados para criar a conta, cobrar a assinatura e receber avisos do sistema.", tipo: "check" }
+        ],
+        onSave: async v => {
+          if (v.empresa.length < 3) throw new Error("Informe o nome do lava jato.");
+          if (!v.aceite) throw new Error("Marque a autorização para continuar.");
+          loginEmAndamento = true;
+          try {
+            const { data, error } = await sb.auth.signUp({ email: v.email.toLowerCase(), password: v.senha, options: {
+              emailRedirectTo: `${location.origin}${location.pathname}`, data: { tenant_id: "autoshine", full_name: v.nome, phone: v.fone, nova_empresa: v.empresa } } });
+            if (error) throw error;
+            if (!data.session) return "Conta criada! Confirme pelo link no seu e-mail e entre em Acesso Restrito.";
+            await hydrateSessionAndRoute(data.session, "admin");
+            return "Seu lava jato está pronto. Bom teste!";
+          } finally { loginEmAndamento = false; }
+        }
+      });
+    }
+
+    async function chamarAsaas(corpo) {
+      const { data, error } = await sb.functions.invoke("asaas", { body: corpo });
+      if (error) throw new Error("A cobrança não está disponível agora. Tente de novo em instantes.");
+      if (data.erro) throw new Error(data.erro);
+      return data;
+    }
+    let cicloAss = "mensal";
+    async function recarregarAssinatura() {
+      if (!souDono()) return;
+      const t = CONFIG.tenantId, tabela = (n, o) => ok(sb.from(n).select("*").eq("tenant_id", t).order(o, { ascending: false }).limit(24));
+      try {
+        const [pl, as, cb, ms] = await Promise.all([
+          ok(sb.from("planos").select("*").order("ordem")), ok(sb.from("assinaturas").select("*").eq("tenant_id", t).maybeSingle()), tabela("asaas_cobrancas", "vencimento"),
+          buscarTudo(() => sb.from("wa_mensagens").select("tipo, status, direcao").eq("tenant_id", t).gte("criado_em", todayStr().slice(0, 7) + "-01T04:00:00Z").order("id"))
+        ]);
+        if (t !== CONFIG.tenantId) return;
+        const uso = tipos => ms.filter(m => m.direcao === "saida" && tipos.includes(m.tipo) && !["erro", "cancelada"].includes(m.status)).length;
+        Object.assign(state, { planos: pl, assinatura: as, cobrancas: cb, usoWa: { avisos: uso(["confirmacao", "lembrete_dia", "lembrete_horas", "pronto", "comprovante"]), marketing: uso(["reativacao", "avaliacao"]) } });
+      } catch { Object.assign(state, { planos: [], assinatura: null, cobrancas: [], usoWa: {} }); } // 5-asaas.sql ainda não foi rodado
+      renderAssinatura();
+      renderPlanosSaas();
+    }
+    function renderAssinatura() {
+      const a = state.assinatura, hoje = todayStr(), p = state.planos.find(x => x.id === a?.plano_id), aberta = state.cobrancas.filter(c => ["PENDING", "OVERDUE"].includes(c.status)).sort((x, y) => x.vencimento.localeCompare(y.vencimento))[0];
+      const teste = a?.teste_ate && a.pago_ate === a.teste_ate, vencida = a?.pago_ate && a.pago_ate < hoje;
+      const faltam = a?.pago_ate ? Math.round((new Date(a.pago_ate + "T12:00") - new Date(hoje + "T12:00")) / 864e5) : null;
+      const av = el("avisoAssinatura"), msg = vencida ? `Sua assinatura venceu em ${formatDateBR(a.pago_ate)}. Novos agendamentos param 5 dias depois do vencimento.` : teste ? `Teste grátis: ${faltam === 0 ? "termina hoje" : `faltam ${faltam} dia(s)`}.` : aberta && faltam !== null && faltam <= 5 ? `Sua assinatura vence em ${formatDateBR(a.pago_ate)}.` : "";
+      av.innerHTML = papel() === "dono" && msg ? `<div class="rounded-xl border ${vencida ? "border-rose-500/50 bg-rose-500/10 text-rose-200" : "border-amber-500/50 bg-amber-500/10 text-amber-200"} px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2"><span>${esc(msg)}</span><button onclick="switchTab('assinatura')" class="${VERDE}">Ver assinatura</button></div>` : "";
+      if (papel() !== "dono") return;
+      const uso = (n, u, m) => `<div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="text-[11px] text-slate-400">${n}</div><div class="text-white font-bold">${u} de ${m}</div></div>`;
+      el("assResumo").innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-extrabold text-white">${p ? esc(p.nome) : "Plano sem limites"}${teste ? " (teste grátis)" : ""}</div>
+          <div class="text-sm ${vencida ? "text-rose-300" : "text-slate-400"}">${!a?.pago_ate ? "Sem vencimento" : `${vencida ? "Venceu" : teste ? "Teste até" : "Pago até"} ${teste || vencida ? (vencida ? "em " : "") : ""}${formatDateBR(a.pago_ate)}`}</div></div>
+          <div class="flex flex-wrap gap-1.5">${a?.asaas_assinatura ? `<button onclick="atualizarPagamento(this)" class="${AZUL}">Já paguei, atualizar</button><button onclick="cancelarAssinatura()" class="${ROSA}">Cancelar assinatura</button>` : ""}</div></div>
+        ${aberta ? `<div class="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3"><div class="text-sm text-emerald-200">Fatura de <strong>${formatBRL(aberta.valor)}</strong> com vencimento em ${formatDateBR(aberta.vencimento)}</div>${/^https:\/\//.test(aberta.link || "") ? `<a href="${esc(aberta.link)}" target="_blank" rel="noopener" class="neon-btn px-4 py-2 rounded-xl text-sm">Pagar com Pix, boleto ou cartão</a>` : ""}</div>` : ""}
+        ${p ? `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${uso("Funcionários", state.equipe.filter(x => x.role === "funcionario").length, p.max_equipe)}${uso("Avisos no mês", state.usoWa.avisos || 0, p.avisos_mes)}${uso("Convites no mês", state.usoWa.marketing || 0, p.marketing_mes)}${uso("IA hoje", somar(state.iaUso.filter(u => u.dia === hoje), "qtd"), p.ia_dia)}</div>` : ""}`;
+      el("assCiclo").innerHTML = seletorCiclo(cicloAss, "mudarCicloAss");
+      el("assPlanos").innerHTML = state.planos.filter(x => x.ativo).map(x => {
+        const atual = a?.asaas_assinatura && !a.plano_pedido && x.id === a.plano_id && cicloAss === a.ciclo, pedido = a?.plano_pedido === `${x.id}|${cicloAss}`;
+        return cardPlano(x, cicloAss, atual || pedido ? `<div class="text-center text-xs font-bold text-emerald-300 py-2.5">${atual ? "Seu plano atual" : "Aguardando pagamento"}</div>` : `<button onclick="formAssinar('${safeId(x.id)}')" class="w-full neon-btn py-2.5 rounded-xl text-sm">Assinar</button>`);
+      }).join("") || VAZIO("Nenhum plano disponível.");
+      const nomes = { PENDING: "Em aberto", OVERDUE: "Vencida", CONFIRMED: "Paga", RECEIVED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Devolvida", DELETED: "Cancelada" };
+      el("assFaturas").innerHTML = state.cobrancas.map(c => `<div class="${LINHA}"><div><strong class="text-white">${formatBRL(c.valor)}</strong><div class="text-slate-400">Vencimento ${formatDateBR(c.vencimento)}</div></div><span class="${nomes[c.status] === "Paga" ? "text-emerald-300" : "text-slate-300"}">${esc(nomes[c.status] || "Em análise")}</span></div>`).join("") || VAZIO("Nenhuma fatura ainda.");
+    }
+    function mudarCicloAss(c) { cicloAss = c; renderAssinatura(); }
+    function formAssinar(id) {
+      const p = state.planos.find(x => x.id === id), a = state.assinatura; if (!p) return;
+      const emDia = a?.pago_ate > todayStr() && a.pago_ate !== a.teste_ate;
+      abrirForm({
+        titulo: `Assinar ${p.nome}`, salvar: "Gerar fatura",
+        aviso: `${cicloAss === "anual" ? formatBRL(p.preco_anual) + " por ano" : formatBRL(p.preco) + " por mês"}, com renovação automática até você cancelar. ${emDia ? `A fatura vence em ${formatDateBR(a.pago_ate)}; o plano novo começa assim que ela for paga.` : "O plano começa assim que a fatura for paga."} O CPF ou CNPJ vai direto para o Asaas e não fica guardado no sistema.`,
+        campos: [{ id: "nome", label: "Nome completo ou razão social", valor: currentProfile.full_name, req: true }, { id: "documento", label: "CPF ou CNPJ", req: true }],
+        onSave: async v => { const r = await chamarAsaas({ acao: "assinar", plano: id, ciclo: cicloAss, ...v }); await recarregarAssinatura(); return r.link ? "Fatura pronta. Clique em Pagar." : "Assinatura criada. A fatura aparece em instantes; clique em atualizar."; }
+      });
+    }
+    async function atualizarPagamento(btn) {
+      btn.disabled = true;
+      try { await chamarAsaas({ acao: "atualizar" }); await recarregarGestao(); showToast(state.cobrancas.some(c => ["PENDING", "OVERDUE"].includes(c.status)) ? "Ainda há fatura em aberto. Boleto pode levar até 2 dias úteis." : "Tudo em dia!"); }
+      catch (e) { showToast(e.message, true); }
+      btn.disabled = false;
+    }
+    function cancelarAssinatura() {
+      const a = state.assinatura;
+      if (confirm(`Cancelar a assinatura? Você usa o sistema até ${formatDateBR(a?.pago_ate || todayStr())} e não será mais cobrado.`)) acao(() => chamarAsaas({ acao: "cancelar" }), "Assinatura cancelada.");
+    }
+
+    // dono do SaaS: preços, limites e ligação com o Asaas
+    function renderPlanosSaas() {
+      if (papel() !== "saas_owner") return;
+      el("planosSaas").innerHTML = state.planos.map(p => `<div class="rounded-xl bg-neon-bg border border-neon-border p-4 space-y-2 ${p.ativo ? "" : "opacity-50"}"><div class="flex justify-between gap-2"><strong class="text-white text-sm">${esc(p.nome)}</strong><span class="text-neon-cyan font-bold">${formatBRL(p.preco)}</span></div>
+        <div class="text-slate-400">${formatBRL(p.preco_anual)} por ano • ${p.max_equipe} funcionário(s)<br>${p.avisos_mes} avisos e ${p.marketing_mes} convites por mês • ${p.ia_dia} respostas de IA por dia</div>
+        <div class="text-slate-500">${state.assinaturas.filter(a => a.plano_id === p.id).length} empresa(s)${p.ativo ? "" : " • escondido"}</div><button onclick="formPlano('${safeId(p.id)}')" class="${AZUL}">Editar</button></div>`).join("") || VAZIO("Rode o arquivo 5-asaas.sql no Supabase para criar os planos.");
+    }
+    function formPlano(id) {
+      const p = state.planos.find(x => x.id === id); if (!p) return;
+      const n = (id, label, min = 0) => ({ id, label, tipo: "number", step: 1, min, valor: p[id] });
+      abrirForm({
+        titulo: `Plano ${p.nome}`, aviso: "O preço novo vale para quem assinar a partir de agora. Quem já assina continua pagando o valor antigo. Os limites mudam para todos.",
+        campos: [{ id: "nome", label: "Nome", valor: p.nome, req: true }, { id: "descricao", label: "Frase de apresentação", valor: p.descricao },
+          { id: "preco", label: "Preço por mês (R$)", tipo: "number", min: 5, valor: p.preco, req: true }, { id: "preco_anual", label: "Preço por ano (R$)", tipo: "number", min: 5, valor: p.preco_anual, req: true },
+          n("max_equipe", "Máximo de funcionários", 1), n("avisos_mes", "Avisos de WhatsApp por mês"), n("marketing_mes", "Convites de reativação e avaliação por mês"), n("ia_dia", "Respostas de IA por dia"),
+          { id: "wa_ia", label: "Inclui o Atendente de IA no WhatsApp", tipo: "check", valor: p.wa_ia },
+          { id: "itens", label: "Vantagens, uma por linha", tipo: "textarea", valor: (p.itens || []).join("\n") },
+          { id: "destaque", label: "Marcar como mais escolhido", tipo: "check", valor: p.destaque }, { id: "ativo", label: "Disponível para venda", tipo: "check", valor: p.ativo }],
+        onSave: async v => { await ok(sb.from("planos").update({ ...v, itens: v.itens.split("\n").map(x => x.trim()).filter(Boolean) }).eq("id", id)); return "Plano salvo."; }
+      });
+    }
+    async function conectarAsaas(btn) {
+      btn.disabled = true;
+      try { const r = await chamarAsaas({ acao: "preparar" }); showToast(r.ambiente === "teste" ? "Asaas conectado no ambiente de TESTE. Nenhum dinheiro de verdade é cobrado." : "Asaas conectado. As cobranças são reais."); }
+      catch (e) { showToast(e.message, true); }
+      btn.disabled = false;
+    }
+
+    // ===== Nome da loja na tela de cadastro =====
+    function aplicarMarca(nome) {
+      if (!nome) return;
+      el("marcaNome").textContent = nome.toUpperCase();
+      el("marcaBemVindo").textContent = `Bem-vindo ao ${nome}`;
+      document.title = `${nome} • Lava Jato`;
+    }
+    sb.rpc("loja_publica", { p_id: CONFIG.tenantId }).then(({ data, error }) => {
+      if (LOJA || error) return;
+      if (data?.[0]) return aplicarMarca(data[0].nome);
+      try { localStorage.removeItem("loja"); } catch { /* sem armazenamento */ }
+      CONFIG.tenantId = "autoshine";
+      showToast("Empresa não encontrada. Confira o link que você recebeu.", true);
+    });
   </script>
 </body>
 </html>
