@@ -572,6 +572,7 @@
     <aside id="sidebar" class="fixed md:sticky top-[65px] left-0 z-40 h-[calc(100vh-65px)] w-64 shrink-0 bg-[#071124] border-r border-neon-border flex flex-col justify-between transform -translate-x-full md:translate-x-0 transition-transform duration-200 overflow-y-auto">
       <nav class="p-3 space-y-1">
         <button data-tab="visao" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Visão Geral</button>
+        <button data-tab="boxes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Boxes &amp; Equipe</button>
         <button data-tab="agenda" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Agenda / Calendário</button>
         <button data-tab="clientes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Clientes &amp; Pacotes</button>
         <button data-tab="servicos" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/5">Serviços &amp; Cards</button>
@@ -900,6 +901,26 @@
         </div>
         <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">Faturas</h3><div id="assFaturas" class="space-y-2 text-xs"></div></div>
       </section>
+
+      <!-- TAB 12: BOXES & EQUIPE -->
+      <section id="tab-boxes" class="tab-section hidden space-y-5 fade-in">
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-base font-bold text-white">Boxes agora</h3><p id="boxResumo" class="text-xs text-slate-400"></p></div>
+            <button data-so-dono onclick="formBox()" class="neon-btn px-4 py-2 rounded-xl text-xs">+ Novo Box</button>
+          </div>
+          <div id="boxesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+        <div class="neon-card rounded-2xl p-5 space-y-3"><h3 class="text-base font-bold text-white">Carros esperando</h3><div id="boxEspera" class="space-y-2 text-xs"></div></div>
+        <div class="neon-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-white">Cada funcionário</h3>
+            <div class="flex gap-2"><select id="boxPeriodo" aria-label="Período" onchange="mudarBoxPeriodo(this.value)" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white"><option value="dia">No dia</option><option value="mes">No mês</option></select>
+            <input type="date" id="boxDia" aria-label="Data" onchange="mudarBoxDia(this.value)" class="rounded-lg bg-neon-bg border border-neon-border px-3 py-2 text-xs text-white" /></div>
+          </div>
+          <div id="boxEquipe" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -974,6 +995,7 @@
       renderAdminCalendar();
       waRecarregar();
       await recarregarAssinatura();
+      await recarregarBoxes();
       aplicarPermissoes();
       atualizarChatCliente();
       ligarTempoReal();
@@ -1013,6 +1035,7 @@
 
       const titles = {
         visao: "Visão Geral",
+        boxes: "Boxes & Equipe",
         agenda: "Agenda / Calendário",
         clientes: "Clientes & Pacotes",
         servicos: "Serviços & Cards",
@@ -1302,7 +1325,7 @@
 
     // ===== Estado em memória (preenchido a partir do Supabase) =====
     const estadoVazio = () => ({ agendamentos: [], despesas: [], estoque: [], feedbacks: [], pacotes: [], clientesProfiles: [], equipe: [], percentuais: {},
-      todosServicos: [], insumos: [], comissoes: [], fechamentos: [], agentes: [], iaUso: [], empresas: [], assinaturas: [], waConfig: null, waContatos: [], planos: [], assinatura: null, cobrancas: [], usoWa: {} });
+      todosServicos: [], insumos: [], comissoes: [], fechamentos: [], agentes: [], iaUso: [], empresas: [], assinaturas: [], waConfig: null, waContatos: [], boxes: null, planos: [], assinatura: null, cobrancas: [], usoWa: {} });
     let state = estadoVazio();
     let ocupados = new Set(); // horários sem vaga na data escolhida pelo cliente
     let services = [];
@@ -1874,9 +1897,9 @@
   <script>
     // ===== Papéis: quem vê o quê (o banco confere de novo no servidor) =====
     const ABAS = {
-      saas_owner: ["visao", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "config"],
-      dono: ["visao", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "assinatura"],
-      funcionario: ["visao", "agenda", "clientes", "estoque", "comissoes"]
+      saas_owner: ["visao", "boxes", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "config"],
+      dono: ["visao", "boxes", "agenda", "clientes", "servicos", "comprovantes", "estoque", "financeiro", "comissoes", "ia", "assinatura"],
+      funcionario: ["visao", "boxes", "agenda", "clientes", "estoque", "comissoes"]
     };
     const papel = () => currentProfile?.role || "cliente";
     const souDono = () => ["dono", "saas_owner"].includes(papel());
@@ -1925,6 +1948,7 @@
       renderAdminCalendar();
       waRecarregar();
       await recarregarAssinatura();
+      await recarregarBoxes();
     }
 
     // ===== Formulário único =====
@@ -2557,6 +2581,101 @@
       currentUser = data.user;
       showToast(e.target.checked ? "Você vai receber ofertas pelo WhatsApp." : "Ofertas desativadas.");
     });
+
+    // ===== Boxes e funcionários =====
+    let boxDia = null, boxPeriodo = "dia", boxDetalhe = null;
+    const emBox = a => ["Ocupado", "Lavando"].includes(a.status);
+    const minutos = (ini, fim) => ini ? Math.max(0, Math.round((new Date(fim || Date.now()) - new Date(ini)) / 6e4)) : null;
+    const tempoTxt = m => m == null ? "-" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${pad2(m % 60)}`;
+    function previsto(nome) { // "55 min", "2h" ou "1h30" viram minutos
+      const d = String(state.todosServicos.find(s => s.nome === nome)?.duracao || "").toLowerCase();
+      const h = d.match(/(\d+)\s*h\s*(\d+)?/), m = d.match(/(\d+)\s*min/);
+      return h ? +h[1] * 60 + +(h[2] || 0) : m ? +m[1] : null;
+    }
+    async function recarregarBoxes() {
+      const t = CONFIG.tenantId;
+      try { const b = await ok(sb.from("boxes").select("*").eq("tenant_id", t).order("ordem").order("nome")); if (t === CONFIG.tenantId) state.boxes = b; }
+      catch { state.boxes = null; } // 7-boxes.sql ainda não foi rodado
+      renderBoxes();
+    }
+    function renderBoxes() {
+      const g = el("boxesGrid");
+      if (!state.boxes) { g.innerHTML = VAZIO("Rode o arquivo 7-boxes.sql no Supabase para ativar os boxes."); el("boxEspera").innerHTML = el("boxEquipe").innerHTML = el("boxResumo").textContent = ""; return; }
+      const hoje = todayStr(), ativos = state.boxes.filter(b => b.ativo), nosBoxes = state.agendamentos.filter(emBox);
+      const usados = ativos.filter(b => nosBoxes.some(a => a.box_id === b.id)).length;
+      el("boxResumo").textContent = `${usados} de ${ativos.length} em uso` + (souDono() && ativos.length !== VAGAS ? `. Sua agenda aceita ${VAGAS} carro(s) por horário; ajuste em Serviços se quiser igualar.` : "");
+      g.innerHTML = state.boxes.filter(b => b.ativo || souDono()).map(b => {
+        const a = b.ativo && nosBoxes.find(x => x.box_id === b.id), id = safeId(b.id), m = a && minutos(a.iniciado_em), p = a && previsto(a.servico), atraso = p && m > p;
+        return `<div class="rounded-2xl bg-neon-bg border ${!b.ativo ? "border-neon-border opacity-50" : a ? atraso ? "border-rose-500/60" : "border-neon-cyan/60" : "border-emerald-500/40"} p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2"><strong class="text-white">${esc(b.nome)}</strong><span class="text-[11px] font-bold ${!b.ativo ? "text-slate-500" : a ? atraso ? "text-rose-300" : "text-neon-cyan" : "text-emerald-300"}">${!b.ativo ? "Desativado" : a ? atraso ? "Atrasado" : "Em uso" : "Livre"}</span></div>
+          ${a ? `<div><div class="text-white font-semibold text-sm">${esc(a.veiculo || "Veículo")}</div><div class="text-xs text-slate-400">${esc(a.cliente)} • ${esc(a.servico)}</div></div>
+            <div class="flex items-end justify-between gap-2"><div><div class="text-[11px] text-slate-400">Funcionário</div><div class="text-sm font-bold text-white">${esc(a.responsavel_id ? nomeEquipe(a.responsavel_id) : "Sem responsável")}</div></div><div class="text-right"><div class="text-xl font-extrabold ${atraso ? "text-rose-300" : "text-neon-cyan"}">${tempoTxt(m)}</div>${p ? `<div class="text-[11px] text-slate-500">previsto ${tempoTxt(p)}</div>` : ""}</div></div>
+            ${souDono() || a.responsavel_id === currentUser?.id ? `<button onclick="acao(() => rpc('mudar_status', { p_id: '${safeId(a.id)}', p_status: 'Pronto' }), 'Serviço concluído.')" class="w-full ${VERDE}">Concluir serviço</button>` : ""}`
+          : b.ativo ? `<p class="text-xs text-slate-500">${b.funcionario_id ? "Costuma ficar com " + esc(primeiroNome(nomeEquipe(b.funcionario_id))) : "Pronto para o próximo carro"}</p><button onclick="formIniciarBox('', '${id}')" class="w-full ${AZUL}">Colocar carro</button>` : ""}
+          ${souDono() ? `<button onclick="formBox('${id}')" class="text-[11px] text-slate-400 hover:text-neon-cyan">Editar box</button>` : ""}</div>`;
+      }).join("") || VAZIO("Nenhum box cadastrado.");
+
+      // carros de hoje na fila e serviços em andamento que ficaram sem box
+      const espera = carrosEsperando();
+      el("boxEspera").innerHTML = espera.map(a => `<div class="${LINHA}"><div><strong class="text-white">${esc(a.hora)} • ${esc(a.veiculo || "Veículo")}</strong><div class="text-slate-400">${esc(a.cliente)} • ${esc(a.servico)}${a.status !== "Confirmado" ? " • em andamento, sem box" : ""}${a.responsavel_id ? " • " + esc(primeiroNome(nomeEquipe(a.responsavel_id))) : ""}</div></div><button onclick="formIniciarBox('${safeId(a.id)}', '')" class="${AZUL}">Colocar no box</button></div>`).join("") || VAZIO("Nenhum carro esperando.");
+
+      // cada funcionário em separado; o funcionário vê só o próprio cartão
+      boxDia ||= hoje;
+      el("boxDia").value = boxDia; el("boxPeriodo").value = boxPeriodo;
+      const pre = boxPeriodo === "mes" ? boxDia.slice(0, 7) : boxDia;
+      const pessoas = souDono() ? state.equipe.filter(p => p.role === "funcionario" || state.agendamentos.some(a => a.responsavel_id === p.id && a.data.startsWith(pre))) : [{ id: currentUser?.id, full_name: currentProfile?.full_name }];
+      el("boxEquipe").innerHTML = pessoas.map(p => {
+        const seus = state.agendamentos.filter(a => a.responsavel_id === p.id), feitos = seus.filter(a => a.status === "Pronto" && a.data.startsWith(pre)), agora = seus.filter(emBox);
+        const tempos = feitos.filter(a => a.iniciado_em && a.concluido_em).map(a => minutos(a.iniciado_em, a.concluido_em)), media = tempos.length ? Math.round(tempos.reduce((s, x) => s + x, 0) / tempos.length) : null;
+        const com = somar(state.comissoes.filter(c => c.funcionario_id === p.id && c.data.startsWith(pre))), id = safeId(p.id), aberto = boxDetalhe === p.id;
+        const dado = (n, v) => `<div class="rounded-xl bg-[#071124] p-2.5"><div class="text-[11px] text-slate-400">${n}</div><div class="text-white font-bold text-sm">${v}</div></div>`;
+        return `<div class="rounded-2xl bg-neon-bg border border-neon-border p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2"><strong class="text-white">${esc(p.full_name || "Sem nome")}</strong><span class="text-[11px] font-bold ${agora.length ? "text-neon-cyan" : "text-slate-500"}">${agora.length ? "Trabalhando" : "Livre"}</span></div>
+          <div class="text-xs text-slate-300">${agora.map(a => `${esc(state.boxes.find(b => b.id === a.box_id)?.nome || "Sem box")}: ${esc(a.veiculo || "Veículo")}, há ${tempoTxt(minutos(a.iniciado_em))}`).join("<br>") || `<span class="text-slate-500">Nenhum carro agora</span>`}</div>
+          <div class="grid grid-cols-2 gap-2">${dado("Carros prontos", feitos.length)}${dado("Tempo médio", tempoTxt(media))}${souDono() ? dado("Valor dos serviços", formatBRL(feitos.reduce((s, a) => s + num(a.valor_original ?? a.valor), 0))) : ""}${dado("Comissão", formatBRL(com))}</div>
+          <button onclick="verServicos('${id}')" class="${CINZA}" aria-expanded="${aberto}">${aberto ? "Esconder serviços" : "Ver serviços"}</button>
+          ${aberto ? `<div class="space-y-1.5 text-xs max-h-64 overflow-y-auto">${feitos.map(a => `<div class="flex justify-between gap-2 border-t border-neon-border pt-1.5"><span class="text-slate-300">${boxPeriodo === "mes" ? formatDateBR(a.data) + " " : ""}${esc(a.hora)} • ${esc(a.veiculo || "")} • ${esc(a.servico)}</span><span class="text-slate-400 whitespace-nowrap">${tempoTxt(a.concluido_em ? minutos(a.iniciado_em, a.concluido_em) : null)}</span></div>`).join("") || VAZIO("Nenhum serviço concluído no período.")}</div>` : ""}</div>`;
+      }).join("") || VAZIO("Libere um funcionário em Comissões & Equipe para acompanhar aqui.");
+    }
+    const carrosEsperando = () => state.agendamentos.filter(a => (a.data === todayStr() && a.status === "Confirmado") || (emBox(a) && !state.boxes.some(b => b.ativo && b.id === a.box_id))).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+    function verServicos(id) { boxDetalhe = boxDetalhe === id ? null : id; renderBoxes(); }
+    function mudarBoxDia(v) { if (v) { boxDia = v; renderBoxes(); } }
+    function mudarBoxPeriodo(v) { boxPeriodo = v; renderBoxes(); }
+    function formIniciarBox(ag, box) {
+      const livres = state.boxes.filter(b => b.ativo && !state.agendamentos.some(a => emBox(a) && a.box_id === b.id)), espera = carrosEsperando().filter(a => souDono() || !a.responsavel_id || a.responsavel_id === currentUser.id);
+      if (!livres.length) return showToast("Todos os boxes estão ocupados.", true);
+      if (!espera.length) return showToast("Nenhum carro esperando. Crie um agendamento na Agenda.", true);
+      const a = achar(ag);
+      abrirForm({
+        titulo: "Colocar carro no box", salvar: "Começar serviço", aviso: "O tempo começa a contar agora.",
+        campos: [
+          { id: "ag", label: "Carro", tipo: "select", valor: ag, opcoes: espera.map(x => [x.id, `${x.hora} • ${x.veiculo || "Veículo"} • ${x.cliente}`]) },
+          { id: "box", label: "Box", tipo: "select", valor: box, opcoes: livres.map(b => [b.id, b.nome]) },
+          ...(souDono() ? [{ id: "func", label: "Funcionário", tipo: "select", valor: a?.responsavel_id || "", opcoes: [["", "Usar o funcionário do box"], ...state.equipe.map(p => [p.id, p.full_name || "Sem nome"])] }] : [])
+        ],
+        onSave: async v => { await rpc("iniciar_box", { p_id: v.ag, p_box: v.box, p_funcionario: v.func || null }); return "Serviço começou."; }
+      });
+    }
+    function formBox(id) {
+      const b = state.boxes?.find(x => x.id === id) || {};
+      if (!state.boxes) return showToast("Rode o arquivo 7-boxes.sql no Supabase primeiro.", true);
+      abrirForm({
+        titulo: id ? "Editar box" : "Novo box",
+        campos: [{ id: "nome", label: "Nome", valor: b.nome || `Box ${state.boxes.length + 1}`, req: true },
+          { id: "ordem", label: "Ordem na tela", tipo: "number", step: 1, min: 1, valor: b.ordem || state.boxes.length + 1 },
+          { id: "funcionario_id", label: "Funcionário que costuma ficar neste box", tipo: "select", valor: b.funcionario_id || "", opcoes: [["", "Nenhum fixo"], ...state.equipe.map(p => [p.id, p.full_name || "Sem nome"])] },
+          { id: "ativo", label: "Box em funcionamento", tipo: "check", valor: b.ativo !== false }],
+        onSave: async v => {
+          if (id && !v.ativo && state.agendamentos.some(a => emBox(a) && a.box_id === id)) throw new Error("Conclua o serviço deste box antes de desativar.");
+          const row = { ...v, funcionario_id: v.funcionario_id || null };
+          if (id) await ok(sb.from("boxes").update(row).eq("tenant_id", CONFIG.tenantId).eq("id", id));
+          else await ok(sb.from("boxes").insert({ ...row, tenant_id: CONFIG.tenantId, id: crypto.randomUUID() }));
+          return "Box salvo.";
+        }
+      });
+    }
+    // o cronômetro anda sozinho enquanto a aba está aberta
+    setInterval(() => { if (state.boxes?.length && !el("tab-boxes").classList.contains("hidden") && !el("adminView").classList.contains("hidden")) renderBoxes(); }, 30000);
 
     // ===== Dono do SaaS =====
     const linkLoja = id => `${location.origin}${location.pathname}?loja=${id}`;
