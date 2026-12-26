@@ -835,6 +835,7 @@
       if (currentProfile && ["funcionario", "dono", "saas_owner"].includes(currentProfile.role)) {
         showView("adminView");
         document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+        loadAdminExtras().then(() => { renderAdminAll(); renderAdminCalendar(); });
         return;
       }
       showView("loginView");
@@ -953,6 +954,9 @@
       if (preferredView === "admin" && isStaff) {
         showView("adminView");
         document.getElementById("headerPortalBtn")?.classList.remove("hidden");
+        await loadAdminExtras();
+        renderAdminAll();
+        renderAdminCalendar();
       } else {
         showView("clientView");
         document.getElementById("clientAuthScreen")?.classList.add("hidden");
@@ -1196,7 +1200,7 @@
       cal.month += delta;
       if (cal.month < 0) { cal.month = 11; cal.year--; }
       if (cal.month > 11) { cal.month = 0; cal.year++; }
-      if (scope === "admin") { /* renderAdminCalendar() chega na Parte 4 */ }
+      if (scope === "admin") renderAdminCalendar();
       else renderClientCalendar();
     }
     function setMonthFromInput(scope, value) {
@@ -1204,7 +1208,7 @@
       const [y, m] = value.split("-").map(Number);
       const cal = scope === "admin" ? adminCal : clientCal;
       cal.year = y; cal.month = m - 1;
-      if (scope === "admin") { /* renderAdminCalendar() chega na Parte 4 */ }
+      if (scope === "admin") renderAdminCalendar();
       else renderClientCalendar();
     }
     function goToday(scope) {
@@ -1217,6 +1221,9 @@
         renderClientCalendar();
         renderClientTimeSlots();
         updateBookingPreview();
+      } else {
+        adminSelectedDate = todayStr();
+        renderAdminCalendar();
       }
     }
 
@@ -1459,6 +1466,201 @@
         showToast(err.message || "Não foi possível enviar a avaliação.", true);
       }
     });
+  </script>
+
+  <!-- =========================================================
+       PARTE 4 (início) — Painel de Gestão: Visão Geral, Agenda
+       e Clientes & Pacotes (as 3 abas que já existiam no HTML).
+       As outras 7 abas (Serviços, Comprovantes, Estoque,
+       Financeiro, Comissões, IA, Config SaaS) ainda não têm
+       seção no HTML — ficam para a continuação da Parte 4.
+       ========================================================= -->
+  <script>
+    let adminSelectedDate = todayStr();
+    const DAILY_GOAL = 600, MONTHLY_GOAL = 10000;
+
+    async function loadAdminExtras() {
+      try {
+        const [{ data: es, error: e1 }, { data: dp, error: e2 }, { data: pc, error: e3 }, { data: cl, error: e4 }] = await Promise.all([
+          sb.from("estoque").select("*"),
+          sb.from("despesas").select("*"),
+          sb.from("pacotes").select("*"),
+          sb.from(CONFIG.supabase.profilesTable).select("id, full_name, phone, vehicle, role").eq("role", "cliente"),
+        ]);
+        if (e1) throw e1; if (e2) throw e2; if (e3) throw e3; if (e4) throw e4;
+        state.estoque = es || [];
+        state.despesas = dp || [];
+        state.pacotes = pc || [];
+        state.clientesProfiles = cl || [];
+      } catch (e) {
+        console.error("Erro ao carregar dados de gestão:", e);
+        showToast("Não foi possível carregar os dados de gestão agora.", true);
+      }
+    }
+
+    function renderAdminAll() {
+      renderAdminKPIs();
+      renderAdminQueue();
+      renderLowStockSidebar();
+      renderClientsTab();
+    }
+
+    function renderAdminKPIs() {
+      const hoje = todayStr();
+      const mesPrefixo = hoje.slice(0, 7);
+      // Só conta faturamento do que foi realmente concluído ("Pronto"), não do que só está agendado.
+      const concluidosHoje = state.agendamentos.filter(a => a.status === "Pronto" && a.data === hoje);
+      const concluidosMes = state.agendamentos.filter(a => a.status === "Pronto" && a.data.startsWith(mesPrefixo));
+      const dayRev = concluidosHoje.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const monthRev = concluidosMes.reduce((s, a) => s + Number(a.valor || 0), 0);
+      const circum = 97.4;
+
+      const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      const setArc = (id, pct) => { const el = document.getElementById(id); if (el) el.style.strokeDashoffset = (circum - (circum * pct) / 100).toFixed(1); };
+
+      set("kpiDayRevenue", formatBRL(dayRev));
+      const dayPct = Math.min(100, Math.round((dayRev / DAILY_GOAL) * 100));
+      set("kpiGoalPct", `${dayPct}%`);
+      setArc("dayRevenueDonutArc", dayPct);
+
+      set("kpiMonthRevenue", formatBRL(monthRev));
+      const monthPct = Math.min(100, Math.round((monthRev / MONTHLY_GOAL) * 100));
+      set("kpiMonthPct", `${monthPct}%`);
+      setArc("monthRevenueDonutArc", monthPct);
+
+      // Capacidade: por enquanto 1 atendimento por horário (sem múltiplos boxes ainda — pendente).
+      const hojeTodos = state.agendamentos.filter(a => a.data === hoje && a.status !== "Cancelado");
+      const capacidade = TIME_SLOTS.length;
+      const capPct = Math.min(100, Math.round((hojeTodos.length / capacidade) * 100));
+      set("kpiCapacity", `${hojeTodos.length}/${capacidade}`);
+      set("capacityDonutPct", `${capPct}%`);
+      setArc("capacityDonutArc", capPct);
+      set("capacityStatusText", capPct >= 90 ? "Lotado" : capPct >= 60 ? "Movimento bom" : "Ritmo tranquilo");
+      set("queueTodayLabel", formatDateBR(hoje));
+    }
+
+    function statusClasses(status) {
+      if (status === "Pronto") return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+      if (status === "Lavando") return "bg-neon-cyan/20 text-neon-cyan border-neon-cyan/50";
+      if (status === "Confirmado") return "bg-blue-500/20 text-blue-300 border-blue-500/40";
+      if (status === "Cancelado") return "bg-slate-500/20 text-slate-300 border-slate-500/40";
+      return "bg-rose-500/20 text-rose-300 border-rose-500/40"; // Ocupado
+    }
+
+    function renderAdminQueue() {
+      const body = document.getElementById("adminDailyQueueBody");
+      if (!body) return;
+      const hoje = todayStr();
+      const items = state.agendamentos.filter(a => a.data === hoje).sort((a, b) => a.hora.localeCompare(b.hora));
+      body.innerHTML = items.length ? items.map(a => `
+        <tr>
+          <td class="py-2.5 px-2 font-bold text-neon-cyan">${a.hora}</td>
+          <td class="py-2.5 px-2"><div class="font-semibold text-white">${esc(a.cliente)}</div><div class="text-[11px] text-slate-400">${esc(a.veiculo)}</div></td>
+          <td class="py-2.5 px-2 text-slate-300">${esc(a.servico)}</td>
+          <td class="py-2.5 px-2 font-semibold text-white">${formatBRL(a.valor)}</td>
+          <td class="py-2.5 px-2"><button onclick="cycleAdminStatus('${a.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusClasses(a.status)}">${esc(a.status)}</button></td>
+        </tr>`).join("") : `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum atendimento hoje.</td></tr>`;
+    }
+
+    async function cycleAdminStatus(id) {
+      const it = state.agendamentos.find(a => a.id === id);
+      if (!it) return;
+      const ordem = ["Confirmado", "Ocupado", "Lavando", "Pronto"];
+      const atual = ordem.includes(it.status) ? ordem.indexOf(it.status) : 0;
+      const novoStatus = ordem[(atual + 1) % ordem.length];
+      const anterior = it.status;
+      it.status = novoStatus;
+      renderAdminAll();
+      try {
+        const { error } = await sb.from("agendamentos").update({ status: novoStatus }).eq("id", id);
+        if (error) throw error;
+        // Nota: baixa automática de estoque ao marcar "Pronto" ainda depende de uma
+        // tabela de "insumos por serviço" que ainda não existe — fica para mais à frente.
+      } catch (e) {
+        it.status = anterior;
+        renderAdminAll();
+        showToast(e.message || "Não foi possível atualizar o status.", true);
+      }
+    }
+
+    function renderLowStockSidebar() {
+      const list = document.getElementById("sidebarLowStockList");
+      const countEl = document.getElementById("lowStockCount");
+      if (!list) return;
+      const low = (state.estoque || []).filter(i => Number(i.nivel) <= Number(i.minimo ?? 20));
+      if (countEl) countEl.textContent = `${low.length}`;
+      list.innerHTML = low.length
+        ? low.map(i => `<div class="flex justify-between"><span class="text-slate-200">${esc(i.produto)}</span><span class="font-bold text-amber-300">${i.nivel}%</span></div>`).join("")
+        : `<div class="text-emerald-400">Tudo em nível seguro!</div>`;
+    }
+
+    function renderClientsTab() {
+      const body = document.getElementById("adminClientsTableBody");
+      if (body) {
+        const clientes = state.clientesProfiles || [];
+        body.innerHTML = clientes.length ? clientes.map(c => {
+          const saldo = (state.pacotes || []).filter(p => p.cliente_id === c.id).reduce((s, p) => s + Number(p.usos_restantes || 0), 0);
+          return `
+          <tr>
+            <td class="py-2.5 px-2 font-semibold text-white">${esc(c.full_name || "-")}</td>
+            <td class="py-2.5 px-2 text-neon-cyan">${esc(c.phone || "-")}</td>
+            <td class="py-2.5 px-2 text-slate-300">${esc(c.vehicle || "-")}</td>
+            <td class="py-2.5 px-2 font-semibold ${saldo > 0 ? "text-emerald-400" : "text-slate-500"}">${saldo > 0 ? saldo + " usos" : "-"}</td>
+          </tr>`;
+        }).join("") : `<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum cliente cadastrado ainda.</td></tr>`;
+      }
+      const pkgList = document.getElementById("clientPackagesList");
+      if (pkgList) {
+        const pacotes = state.pacotes || [];
+        pkgList.innerHTML = pacotes.length
+          ? pacotes.map(p => `<div class="rounded-xl bg-neon-bg border border-neon-border p-3"><div class="font-bold text-white">${esc(p.nome || "Pacote")}</div><div class="text-slate-400">${p.usos_restantes}/${p.usos_totais} usos restantes</div></div>`).join("")
+          : `<div class="text-slate-500 col-span-full">Nenhum pacote vendido ainda.</div>`;
+      }
+    }
+
+    function selectAdminDate(dStr) { adminSelectedDate = dStr; renderAdminCalendar(); }
+
+    function renderAdminCalendar() {
+      const grid = document.getElementById("adminCalendarGrid");
+      const titleEl = document.getElementById("adminCalTitle");
+      const pickerEl = document.getElementById("adminMonthPicker");
+      if (!grid) return;
+      const { year, month } = adminCal;
+      if (titleEl) titleEl.textContent = `${MONTH_NAMES[month]} ${year}`;
+      if (pickerEl) pickerEl.value = `${year}-${pad2(month + 1)}`;
+      const firstDow = new Date(year, month, 1).getDay();
+      const totalDays = daysInMonth(year, month);
+      const todayIso = todayStr();
+      let html = "";
+      for (let i = 0; i < firstDow; i++) html += `<div></div>`;
+      for (let day = 1; day <= totalDays; day++) {
+        const dStr = dateStr(year, month, day);
+        const cnt = state.agendamentos.filter(a => a.data === dStr && a.status !== "Cancelado").length;
+        const isSel = dStr === adminSelectedDate;
+        html += `<button onclick="selectAdminDate('${dStr}')" class="cal-day rounded-xl p-2 flex flex-col justify-between text-left ${isSel ? "selected" : ""} ${dStr === todayIso ? "today" : ""}">
+          <span class="text-xs font-bold ${dStr === todayIso ? "text-neon-cyan" : "text-white"}">${day}</span>
+          <span class="text-[10px] font-bold ${cnt > 0 ? "text-neon-cyan" : "text-slate-500"}">${cnt > 0 ? cnt + " ag." : "-"}</span>
+        </button>`;
+      }
+      grid.innerHTML = html;
+      renderAgendaSummary();
+    }
+
+    function renderAgendaSummary() {
+      const items = state.agendamentos.filter(a => a.data === adminSelectedDate && a.status !== "Cancelado");
+      const rev = items.filter(a => a.status === "Pronto").reduce((s, a) => s + Number(a.valor || 0), 0);
+      const exp = (state.despesas || []).filter(d => d.data === adminSelectedDate).reduce((s, d) => s + Number(d.valor || 0), 0);
+      const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      set("agendaSumDay", formatDateBR(adminSelectedDate));
+      set("agendaSumBookings", items.length);
+      set("agendaSumFin", `${formatBRL(rev)} / ${formatBRL(exp)}`);
+      const listEl = document.getElementById("agendaSumList");
+      if (listEl) listEl.innerHTML = items.length ? items.map(a => `
+        <div class="rounded-lg bg-neon-bg border border-neon-border p-2 flex justify-between">
+          <div><strong class="text-white">${a.hora}</strong> • ${esc(a.cliente)}</div>
+          <span class="text-neon-cyan font-semibold">${formatBRL(a.valor)}</span>
+        </div>`).join("") : `<div class="text-slate-500">Nenhum agendamento neste dia.</div>`;
+    }
   </script>
 </body>
 </html>
